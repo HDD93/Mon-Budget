@@ -153,7 +153,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <script>
 /* ================= DATA ================= */
 const KEY="mon-budget-ramsey-v2";
-const APP_VERSION="12 · 11/12/2026";
+const APP_VERSION="13 · 11/12/2026";
 const CAT_ICON={"Logement & énergie":"🏠","Assurances":"🛡️","Voiture":"🚗","Téléphone & abonnements":"📱","Enfants":"🧒","Église":"⛪","Prêts":"🏦","Ponctuel":"📌","Autres":"🧾"};
 const STEPS=[
  {n:1,t:"Petite réserve d'urgence",d:"Mettre 1 000 € de côté pour les imprévus"},
@@ -171,6 +171,7 @@ const DEFAULT=()=>({v:2,start:ymNow(),settings:{starter:1000,reserveStart:0,plan
 
 let S=migrate(load()), page="home", cur=ymNow(), quick={kind:"out"};
 function migrate(s){if(!s)return s;s.migs=s.migs||[];
+  if(!s.migs.includes("rate-rec2")){(s.debts||[]).forEach(d=>{if(/records cr.dit 2/i.test(d.name)&&!d.rate)d.rate=8.5});s.migs.push("rate-rec2");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
   if(!s.migs.includes("plan200")){if(s.settings&&+s.settings.planExtra===150)s.settings.planExtra=0;s.migs.push("plan200");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
   return s}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.posts)return s}catch(e){}return null}
@@ -192,9 +193,11 @@ function setIn(m,p){return S.months[m]&&p.id in S.months[m]}
 function val(m,p){if(!active(p,m))return 0;if(setIn(m,p))return S.months[m][p.id];
   if(p.fixed){if(!due(p,m))return 0;let k=addM(m,-1);while(k>=S.start){if(setIn(k,p))return S.months[k][p.id];k=addM(k,-1)}return p.def||0}return 0}
 function txSum(pred){return S.tx.filter(pred).reduce((a,t)=>a+t.amount,0)}
-function balAt(d,m){ // solde de la dette à la fin du mois m
-  let b=d.base,k=addM(d.baseMonth,1);while(k<=m&&b>0){b-=Math.min(b,d.min);k=addM(k,1)}
-  b-=txSum(t=>t.kind==="debt"&&t.debt===d.id&&t.date>=d.baseDate&&mOf(t.date)<=m);return Math.max(0,Math.round(b*100)/100)}
+function balAt(d,m){ // solde de la dette à la fin du mois m (intérêts compris)
+  const r=(+d.rate||0)/1200,ex=k=>txSum(t=>t.kind==="debt"&&t.debt===d.id&&t.date>=d.baseDate&&mOf(t.date)===k);
+  let b=d.base-txSum(t=>t.kind==="debt"&&t.debt===d.id&&t.date>=d.baseDate&&mOf(t.date)<=d.baseMonth),k=addM(d.baseMonth,1);
+  while(k<=m&&b>0){b+=b*r;b-=Math.min(b,d.min);b-=ex(k);k=addM(k,1)}
+  return Math.max(0,Math.round(b*100)/100)}
 function curBal(d){return balAt(d,ymNow())}
 function minDue(d,m){if(d.mortgage&&!d.base)return m>=(d.baseMonth||S.start)?d.min:0;if(m<d.baseMonth)return 0;if(m===d.baseMonth)return d.min;const b=balAt(d,addM(m,-1));return Math.min(b,d.min)}
 function reserveAt(m){return(+S.settings.reserveStart||0)+txSum(t=>t.kind==="save"&&mOf(t.date)<=m)-txSum(t=>t.kind==="withdraw"&&mOf(t.date)<=m)}
@@ -223,7 +226,7 @@ function stepNow(){const r=reserveAt(ymNow()),st=+S.settings.starter||1000;
   if(r<st)return 1;if(openDebts().length)return 2;if(r<3*monthlyNeed())return 3;return 4}
 function simulate(bonus){ // projection mois par mois
   let r=reserveAt(ymNow()),st=+S.settings.starter||1000,m=ymNow();
-  const ds=S.debts.filter(d=>!d.mortgage).map(d=>({id:d.id,b:curBal(d),min:d.min}));
+  const ds=S.debts.filter(d=>!d.mortgage).map(d=>({id:d.id,b:curBal(d),min:d.min,r:(+d.rate||0)/1200}));
   const A=(+S.settings.planBase||0)+(+S.settings.planExtra||0)+(bonus||0),out={},starterAt=r>=st?m:null;let sAt=starterAt;
   if(A<=0&&ds.some(d=>d.b>0)&&r<st)return{none:true};
   for(let i=0;i<480;i++){
@@ -231,7 +234,7 @@ function simulate(bonus){ // projection mois par mois
     m=addM(m,1);let pool=A;
     if(r<st){const t=Math.min(st-r,pool);r+=t;pool-=t;if(r>=st&&!sAt)sAt=m}
     ds.forEach(d=>{if(d.b<=0)pool+=d.min});
-    ds.forEach(d=>{if(d.b>0){const p=Math.min(d.b,d.min);d.b-=p;pool+=d.min-p}});
+    ds.forEach(d=>{if(d.b>0){d.b+=d.b*d.r;const p=Math.min(d.b,d.min);d.b-=p;pool+=d.min-p}});
     if(r>=st)ds.filter(d=>d.b>0).sort((a,b)=>a.b-b.b).forEach(d=>{if(pool>0){const p=Math.min(d.b,pool);d.b-=p;pool-=p}});
     ds.forEach(d=>{if(d.b<=0&&!out[d.id])out[d.id]=m});
   }
@@ -324,7 +327,7 @@ function plan(){
    <p class="muted" style="font-size:13px;margin:8px 0 0">Ce montant va ${s===1?"dans ta réserve jusqu'à "+eur(S.settings.starter)+", puis automatiquement sur tes dettes":"sur ta dette cible"}. Les mensualités des dettes soldées s'ajoutent toutes seules à la boule de neige.</p></div>
   <div class="card"><h3>Mes dettes · ordre boule de neige</h3>${ds.map((d,i)=>{const b=curBal(d),paid=Math.max(0,d.orig-b),pct=d.orig?paid/d.orig*100:100,isT=open[0]&&open[0].id===d.id;
     return`<button class="debt" style="display:block;width:100%;text-align:left" onclick="openDebt('${d.id}')"><div class="t"><span style="font-size:20px">${b===0?"✅":isT?"🎯":"💳"}</span><span class="name">${esc(d.name)}</span>${b===0?'<span class="tag ok">Soldée</span>':isT?'<span class="tag">Cible</span>':""}<span class="val">${eur(b,0)}</span></div>
-    <div class="prog ${b===0?"green":isT?"":"blue"}"><i style="width:${pct}%"></i></div><div class="pl"><span>${eur(d.min)}/mois</span><span>${b===0?"🎉 Bravo !":sim.debts[d.id]?"Soldée vers "+mName(sim.debts[d.id],{month:"short",year:"numeric"}):""}</span></div></button>`}).join("")||'<p class="muted" style="margin:0">Aucune dette encodée.</p>'}
+    <div class="prog ${b===0?"green":isT?"":"blue"}"><i style="width:${pct}%"></i></div><div class="pl"><span>${eur(d.min)}/mois${d.rate&&b>0?` · ${String(d.rate).replace(".",",")} % · intérêts ≈ ${eur(Math.round(b*d.rate/1200))}/mois`:""}</span><span>${b===0?"🎉 Bravo !":sim.debts[d.id]?"Soldée vers "+mName(sim.debts[d.id],{month:"short",year:"numeric"}):""}</span></div></button>`}).join("")||'<p class="muted" style="margin:0">Aucune dette encodée.</p>'}
    ${S.debts.filter(d=>d.mortgage).map(d=>`<button class="debt" style="display:block;width:100%;text-align:left" onclick="openDebt('${d.id}')"><div class="t"><span style="font-size:20px">🏡</span><span class="name">${esc(d.name)}</span><span class="tag grey">Étape 6</span><span class="val">${eur(d.min)}/m</span></div></button>`).join("")}
    <button class="add" onclick="openDebt()">＋ Ajouter une dette</button></div>
   <div class="card"><h3>Les 7 Baby Steps</h3><div class="tl">${STEPS.map(x=>`<div class="ts ${x.n<s?"done":x.n===s?"cur":"locked"}"><div class="n">${x.n<s?"✓":x.n}</div><div class="tx"><b>${x.t}</b><small>${x.d}</small></div></div>`).join("")}</div></div>
@@ -499,13 +502,14 @@ function openDebt(id){const d=id?S.debts.find(x=>x.id===id):{name:"",min:0,mortg
    <label class="field"><span>Nom</span><input id="dn" value="${esc(d.name)}" placeholder="Ex. : Prêt voiture"></label>
    <div class="two"><label class="field"><span>Reste à rembourser</span><input id="db" inputmode="decimal" value="${b!==""?String(b).replace(".",","):""}"></label>
    <label class="field"><span>Mensualité</span><input id="dm" inputmode="decimal" value="${d.min?String(d.min).replace(".",","):""}"></label></div>
+   <label class="field"><span>Taux d'intérêt annuel (%)</span><input id="dr" inputmode="decimal" value="${d.rate?String(d.rate).replace(".",","):""}" placeholder="Ex. : 8,5 (laisser vide si inconnu)"></label>
    <div class="switch"><div><b>Prêt de la maison</b><small>Exclu de la boule de neige (étape 6)</small></div><button class="tog ${d.mortgage?"on":""}" id="dh" onclick="this.classList.toggle('on')"></button></div>
    <div class="btns"><button class="btn" onclick="saveDebt('${id||""}')">Enregistrer</button>${id?`<button class="btn danger" onclick="delDebt('${id}')">Supprimer la dette</button>`:""}</div>`)}
 function saveDebt(id){const n=$("dn").value.trim();if(!n){toast("Donne un nom 🙂");return}
   let d=id?S.debts.find(x=>x.id===id):null;const nb=num($("db").value);
   if(!d){d={id:uid(),orig:nb};S.debts.push(d)}
   if(!id||Math.abs(nb-curBal(d))>0.009){d.base=nb;d.baseMonth=ymNow();d.baseDate=today()+"T"+Date.now();if(!d.orig||nb>d.orig)d.orig=nb}
-  d.name=n;d.min=num($("dm").value);d.mortgage=tog("dh");save();closeSheet();render();toast("✓ Dette enregistrée")}
+  d.name=n;d.min=num($("dm").value);d.rate=num($("dr").value)||0;d.mortgage=tog("dh");save();closeSheet();render();toast("✓ Dette enregistrée")}
 function delDebt(id){if(!confirm("Supprimer cette dette ?"))return;S.debts=S.debts.filter(x=>x.id!==id);save();closeSheet();render()}
 
 /* --- réglages --- */
