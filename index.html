@@ -153,7 +153,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <script>
 /* ================= DATA ================= */
 const KEY="mon-budget-ramsey-v2";
-const APP_VERSION="17 · 11/12/2026";
+const APP_VERSION="18 · 11/12/2026";
 const CAT_ICON={"Logement & énergie":"🏠","Assurances":"🛡️","Voiture":"🚗","Téléphone & abonnements":"📱","Enfants":"🧒","Église":"⛪","Prêts":"🏦","Ponctuel":"📌","Autres":"🧾"};
 const STEPS=[
  {n:1,t:"Petite réserve d'urgence",d:"Mettre 1 000 € de côté pour les imprévus"},
@@ -176,6 +176,10 @@ function migrate(s){if(!s)return s;s.migs=s.migs||[];
   if(!s.migs.includes("rate-rec1")){(s.debts||[]).forEach(d=>{if(/records cr.dit 1/i.test(d.name)&&!d.rate)d.rate=2.5});s.migs.push("rate-rec1");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
   if(!s.migs.includes("pietra-lump")){(s.debts||[]).forEach(d=>{if(/pietra|cossu/i.test(d.name)){d.lump=true;d.lumpNote="Avec le remboursement d'impôts"}});s.migs.push("pietra-lump");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
   if(!s.migs.includes("voiture-payee")){s.posts=(s.posts||[]).filter(p=>!(/voiture reb/i.test(p.name)&&(p.from||"")<="2026-12"&&!p.until));s.migs.push("voiture-payee");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+  if(!s.migs.includes("maison-split")){s.posts=(s.posts||[]).filter(p=>!/^loyer$/i.test(p.name));s.debts=(s.debts||[]).filter(d=>!(d.mortgage&&!d.base));
+    s.debts.push({id:"xm13",name:"Maison SWCS (1,3 %)",base:135776.65,orig:135776.65,min:533.19,rate:1.3,baseMonth:"2026-12",baseDate:"2026-12-11",mortgage:true},
+                 {id:"xm00",name:"Maison SWCS (0 %)",base:48392.16,orig:48392.16,min:194.85,rate:0,baseMonth:"2026-12",baseDate:"2026-12-11",mortgage:true});
+    s.settings.houseExtra=s.settings.houseExtra||500;s.migs.push("maison-split");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
   if(!s.migs.includes("plan200")){if(s.settings&&+s.settings.planExtra===150)s.settings.planExtra=0;s.migs.push("plan200");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
   return s}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.posts)return s}catch(e){}return null}
@@ -313,7 +317,7 @@ function budget(){
    <button class="add" onclick="openNewPost('in')">＋ Ajouter une rentrée</button></div>
   <div class="card"><h3>Charges fixes <span>${eur(m.outFix)}</span></h3>${cats.map(c=>`<div class="daygrp">${CAT_ICON[c]||"🧾"} ${esc(c)}</div>${outs.filter(p=>(p.cat||"Autres")===c).map(postRow).join("")}`).join("")}
    <button class="add" onclick="openNewPost('out')">＋ Ajouter une charge</button></div>
-  <div class="card"><h3>Mensualités de crédits <span>${eur(m.mins)}</span></h3>${dmins.map(([d,v])=>`<button class="row ${isPaid(cur,"d:"+d.id)?"paidrow":""}" onclick="openDebt('${d.id}')">${chk("d:"+d.id)}<div class="dot">${d.mortgage?"🏡":"💳"}</div><div class="name"><div>${esc(d.name)}</div><small>${d.mortgage?"Prêt maison · étape 6":"Reste "+eur(curBal(d))}</small></div><div class="val">${eur(v)}</div></button>`).join("")||'<p class="muted" style="margin:0">Aucune</p>'}</div>
+  <div class="card"><h3>Mensualités de crédits <span>${eur(m.mins)}</span></h3>${dmins.map(([d,v])=>`<button class="row ${isPaid(cur,"d:"+d.id)?"paidrow":""}" onclick="openDebt('${d.id}')">${chk("d:"+d.id)}<div class="dot">${d.mortgage?"🏡":"💳"}</div><div class="name"><div>${esc(d.name)}</div><small>${d.mortgage?(d.base?"Maison · reste "+eur(curBal(d),0):"Prêt maison"):"Reste "+eur(curBal(d))}</small></div><div class="val">${eur(v)}</div></button>`).join("")||'<p class="muted" style="margin:0">Aucune</p>'}</div>
   <div class="card"><h3>Enveloppes du quotidien <span>${eur(m.envBudget)}</span></h3><button class="btn gold" style="width:100%;margin-bottom:6px" onclick="openDispatch()">🎯 Répartir l'argent du mois</button>${S.envelopes.map(e=>{const sp=envSpent(e,cur);return`<button class="row" onclick="openEnv('${e.id}')"><div class="dot">${e.icon||"✉️"}</div><div class="name"><div>${esc(e.name)}</div><small>${e.cumul?"Cagnotte : le reste s'accumule · dispo "+eur(envAvail(e,cur)):"Dépensé "+eur(sp)}</small></div><div class="val ${envBud(e,cur)?"":"empty"}">${envBud(e,cur)?eur(envBud(e,cur)):"À fixer"}${e.months&&e.months[cur]!=null?`<small class="muted" style="display:block;font-size:11px;font-weight:600">ce mois-ci</small>`:""}</div></button>`}).join("")}
    <button class="add" onclick="openEnv()">＋ Ajouter une enveloppe</button></div>
   <div class="card"><h3>Résumé du mois</h3>
@@ -333,8 +337,9 @@ function plan(){
   <div class="card"><h3>Mes dettes · ordre boule de neige</h3>${ds.map((d,i)=>{const b=curBal(d),paid=Math.max(0,d.orig-b),pct=d.orig?paid/d.orig*100:100,isT=open[0]&&open[0].id===d.id;
     return`<button class="debt" style="display:block;width:100%;text-align:left" onclick="openDebt('${d.id}')"><div class="t"><span style="font-size:20px">${b===0?"✅":isT?"🎯":"💳"}</span><span class="name">${esc(d.name)}</span>${b===0?'<span class="tag ok">Soldée</span>':d.lump?'<span class="tag grey">En une fois</span>':isT?'<span class="tag">Cible</span>':""}<span class="val">${eur(b,0)}</span></div>
     <div class="prog ${b===0?"green":isT?"":"blue"}"><i style="width:${pct}%"></i></div><div class="pl"><span>${eur(d.min)}/mois${d.rate&&b>0?` · ${String(d.rate).replace(".",",")} % · intérêts ≈ ${eur(Math.round(b*d.rate/1200))}/mois`:""}</span><span>${b===0?"🎉 Bravo !":d.lump?esc(d.lumpNote||"Remboursement prévu en une fois"):sim.debts[d.id]?"Soldée vers "+mName(sim.debts[d.id],{month:"short",year:"numeric"}):""}</span></div></button>`}).join("")||'<p class="muted" style="margin:0">Aucune dette encodée.</p>'}
-   ${S.debts.filter(d=>d.mortgage).map(d=>`<button class="debt" style="display:block;width:100%;text-align:left" onclick="openDebt('${d.id}')"><div class="t"><span style="font-size:20px">🏡</span><span class="name">${esc(d.name)}</span><span class="tag grey">Étape 6</span><span class="val">${eur(d.min)}/m</span></div></button>`).join("")}
+
    <button class="add" onclick="openDebt()">＋ Ajouter une dette</button></div>
+  ${houseCard(sim)}
   <div class="card"><h3>Les 7 Baby Steps</h3><div class="tl">${STEPS.map(x=>`<div class="ts ${x.n<s?"done":x.n===s?"cur":"locked"}"><div class="n">${x.n<s?"✓":x.n}</div><div class="tx"><b>${x.t}</b><small>${x.d}</small></div></div>`).join("")}</div></div>
   <p class="note">Les dates sont des estimations : elles se recalculent à chaque encodage.</p>`}
 function hist(){
@@ -416,6 +421,21 @@ function dAuto(){const base=Math.max(0,dispBase(cur)),ids=Object.keys(disp).filt
   let sum=0;if(base>=tw){ids.forEach((k,i)=>{disp[k]=w[i];sum+=w[i]})}else{ids.forEach((k,i)=>{disp[k]=Math.floor(base*w[i]/tw);sum+=disp[k]})}disp.__debt=Math.round((base-sum)*100)/100;if(!openDebts().length){disp[ids[0]]+=disp.__debt;disp.__debt=0}drawDispatch()}
 function saveDispatch(){const m=cur;S.envelopes.forEach(e=>{if(e.id in disp){e.months=e.months||{};if((+disp[e.id]||0)===(+e.budget||0))delete e.months[m];else e.months[m]=+disp[e.id]||0}});
   S.extraPlan=S.extraPlan||{};if(disp.__debt)S.extraPlan[m]=+disp.__debt;else delete S.extraPlan[m];save();closeSheet();render();toast("✓ Répartition enregistrée")}
+
+function houseEnd(extra,from){const hs=S.debts.filter(d=>d.mortgage&&d.base>0).map(d=>({b:curBal(d),min:d.min,r:(+d.rate||0)/1200}));if(!hs.length)return null;
+  let m=ymNow(),int=0;for(let i=0;i<720;i++){if(hs.every(h=>h.b<=0))return{end:m,int:Math.round(int)};m=addM(m,1);
+    let pool=(extra&&m>=from)?extra:0;hs.forEach(h=>{if(h.b>0){const it=h.b*h.r;int+=it;h.b+=it;const p=Math.min(h.b,h.min);h.b-=p;pool+=h.min-p}else pool+=h.min});
+    hs.filter(h=>h.b>0).sort((a,b)=>b.r-a.r||a.b-b.b).forEach(h=>{if(pool>0){const p=Math.min(h.b,pool);h.b-=p;pool-=p}})}return null}
+function houseCard(sim){const hs=S.debts.filter(d=>d.mortgage);if(!hs.length)return"";const withBal=hs.filter(d=>d.base>0);
+  const tot=withBal.reduce((a,d)=>a+curBal(d),0),orig=withBal.reduce((a,d)=>a+(d.orig||d.base),0);
+  const from=sim&&sim.freedom?addM(sim.freedom,12):addM(ymNow(),12),base=houseEnd(0),fast=houseEnd(+S.settings.houseExtra||500,from);
+  return`<div class="card"><h3>🏡 Ma maison · étape 6</h3>
+   ${withBal.length?`<div class="pl" style="font-size:15px"><span>Reste à rembourser</span><b>${eur(tot,0)}</b></div><div class="prog blue"><i style="width:${orig?Math.max(1,(orig-tot)/orig*100):0}%"></i></div>`:""}
+   ${hs.map(d=>`<button class="debt" style="display:block;width:100%;text-align:left" onclick="openDebt('${d.id}')"><div class="t"><span style="font-size:20px">🏡</span><span class="name">${esc(d.name)}</span><span class="val">${d.base?eur(curBal(d),0):eur(d.min)+"/m"}</span></div>
+     <div class="pl"><span>${eur(d.min)}/mois${d.base?` · ${String(d.rate||0).replace(".",",")} %${d.rate&&curBal(d)>0?` · intérêts ≈ ${eur(Math.round(curBal(d)*d.rate/1200))}/mois`:""}`:""}</span></div></button>`).join("")}
+   ${base?`<div class="free"><div class="ic">🔑</div><div><small>Maison payée avec les mensualités seules</small><b>${mName(base.end)}</b></div></div>`:""}
+   ${fast?`<div class="stepper" style="margin-top:6px"><div><b>Étape 6 : en plus chaque mois</b><br><small class="muted">À partir de ${mName(from,{month:"short",year:"numeric"})}, après tes dettes et ta réserve</small></div><div class="ctl"><button onclick="adj('houseExtra',-100)">−</button><b>${eur(+S.settings.houseExtra||500)}</b><button onclick="adj('houseExtra',100)">+</button></div></div>
+   <div class="free" style="background:var(--in-soft)"><div class="ic">🎯</div><div><small>Maison payée avec l'étape 6${base&&fast.int<base.int?" · "+eur(base.int-fast.int,0)+" d'intérêts économisés":""}</small><b style="color:var(--in)">${mName(fast.end)}</b></div></div>`:""}</div>`}
 /* ================= ACTIONS ================= */
 function nav(p){page=p;if(p==="plan")cur=ymNow();render();scrollTo({top:0})}
 document.querySelectorAll(".nav [data-p]").forEach(b=>b.onclick=()=>nav(b.dataset.p));
