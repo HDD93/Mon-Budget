@@ -153,7 +153,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <script>
 /* ================= DATA ================= */
 const KEY="mon-budget-ramsey-v2";
-const APP_VERSION="9 · 11/12/2026";
+const APP_VERSION="10 · 11/12/2026";
 const CAT_ICON={"Logement & énergie":"🏠","Assurances":"🛡️","Voiture":"🚗","Téléphone & abonnements":"📱","Enfants":"🧒","Église":"⛪","Prêts":"🏦","Ponctuel":"📌","Autres":"🧾"};
 const STEPS=[
  {n:1,t:"Petite réserve d'urgence",d:"Mettre 1 000 € de côté pour les imprévus"},
@@ -296,6 +296,7 @@ function budget(){
   ${m.toAssign!==0?`<div class="hint">${m.toAssign>0?`💡 <b>${eur(m.toAssign)}</b> n'ont pas encore de mission ce mois-ci. Mets-les dans une enveloppe ou dans ton plan (règle Ramsey : chaque euro a une mission).`:`⚠️ Ton budget prévoit <b>${eur(-m.toAssign)}</b> de plus que tes rentrées. Réduis une enveloppe ou ton plan.`}</div>`:`<div class="hint" style="background:var(--in-soft);color:#0d5c37">✅ Chaque euro a une mission ce mois-ci.</div>`}
   <div class="card"><h3>Rentrées <span class="c-in">${eur(m.in)}</span></h3>${ins.map(postRow).join("")}
    ${incomeBreakdown(cur)}
+   <div class="daygrp">Revenus ponctuels (paie à la semaine, ventes…)</div><div class="chips" style="margin:6px 0 0">${incomeSources().map(n=>`<button class="chip" data-n="${esc(n)}" onclick="openQuick('in');qSet('note',this.dataset.n)">＋ ${esc(n)}</button>`).join("")}</div>
    <button class="add" onclick="openNewPost('in')">＋ Ajouter une rentrée</button></div>
   <div class="card"><h3>Charges fixes <span>${eur(m.outFix)}</span></h3>${cats.map(c=>`<div class="daygrp">${CAT_ICON[c]||"🧾"} ${esc(c)}</div>${outs.filter(p=>(p.cat||"Autres")===c).map(postRow).join("")}`).join("")}
    <button class="add" onclick="openNewPost('out')">＋ Ajouter une charge</button></div>
@@ -351,7 +352,7 @@ function payCard(){const it=payItems(cur);if(!it.length)return"";const paid=it.f
    ${todo.length?todo.map(row).join(""):`<p style="margin:8px 0 0;font-weight:700;color:var(--in)">🎉 Tout est payé ce mois-ci !</p>`}
    ${paid.length?`<button class="add" style="border:0;margin-top:4px;padding:8px" onclick="showPaid=!showPaid;render()">${showPaid?"▾ Masquer":"▸ Voir"} les ${paid.length} paiements faits</button>${showPaid?paid.map(row).join(""):""}`:""}</div>`}
 
-function incomeSources(){const base=(S.settings.sources||["Flexi Update-Pro","Vinted","La cuisine de Dani"]);
+function incomeSources(){const base=(S.settings.sources||["Jims","Flexi Update-Pro","Vinted","La cuisine de Dani"]);
   const recent=[...new Set(S.tx.filter(t=>t.kind==="in"&&t.note).sort((a,b)=>b.date.localeCompare(a.date)).map(t=>t.note))];
   return[...new Set([...base,...recent])].slice(0,8)}
 function incomeBreakdown(m){const t=S.tx.filter(x=>x.kind==="in"&&mOf(x.date)===m);if(!t.length)return"";
@@ -480,6 +481,7 @@ function delDebt(id){if(!confirm("Supprimer cette dette ?"))return;S.debts=S.deb
 function openSettings(){openSheet(`<h2>Réglages</h2><div class="sub">Ta réserve et tes sauvegardes</div>
    <div class="two"><label class="field"><span>Petite réserve (étape 1)</span><input id="ss" inputmode="decimal" value="${S.settings.starter}"></label>
    <label class="field"><span>Réserve de départ</span><input id="sr" inputmode="decimal" value="${S.settings.reserveStart||""}" placeholder="0"></label></div>
+   <label class="field"><span>Mes revenus ponctuels (séparés par des virgules)</span><input id="sx" value="${esc((S.settings.sources||["Jims","Flexi Update-Pro","Vinted","La cuisine de Dani"]).join(", "))}"></label>
    <div class="btns"><button class="btn" onclick="saveSettings()">Enregistrer</button>
    <button class="btn ghost" onclick="exportData()">💾 Sauvegarder mes données (fichier)</button>
    <button class="btn ghost" onclick="pickFile()">📂 Importer un fichier</button>
@@ -487,7 +489,7 @@ function openSettings(){openSheet(`<h2>Réglages</h2><div class="sub">Ta réserv
    <button class="btn danger" onclick="resetAll()">Tout effacer</button></div>
    <p class="note">Version ${APP_VERSION}</p>
    <p class="note">Tes données sont gardées sur ce téléphone, dans ce navigateur. Fais une sauvegarde de temps en temps 😉</p>`)}
-function saveSettings(){S.settings.starter=num($("ss").value)||1000;S.settings.reserveStart=num($("sr").value);save();closeSheet();render();toast("✓ Enregistré")}
+function saveSettings(){if($("sx"))S.settings.sources=$("sx").value.split(",").map(x=>x.trim()).filter(Boolean);S.settings.starter=num($("ss").value)||1000;S.settings.reserveStart=num($("sr").value);save();closeSheet();render();toast("✓ Enregistré")}
 function exportData(){const b=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="mon-budget-"+today()+".json";a.click();toast("💾 Sauvegarde téléchargée")}
 function resetAll(){if(confirm("Tout effacer ? Cette action est définitive.")){localStorage.removeItem(KEY);S=null;closeSheet();render()}}
 let tt;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2200)}
