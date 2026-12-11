@@ -186,7 +186,7 @@ const mOf=d=>d.slice(0,7);
 function active(p,m){return(!p.from||p.from<=m)&&(!p.until||m<=p.until)}
 function setIn(m,p){return S.months[m]&&p.id in S.months[m]}
 function val(m,p){if(!active(p,m))return 0;if(setIn(m,p))return S.months[m][p.id];
-  if(p.fixed){let k=addM(m,-1);while(k>=S.start){if(setIn(k,p))return S.months[k][p.id];k=addM(k,-1)}return p.def||0}return 0}
+  if(p.fixed){if(!due(p,m))return 0;let k=addM(m,-1);while(k>=S.start){if(setIn(k,p))return S.months[k][p.id];k=addM(k,-1)}return p.def||0}return 0}
 function txSum(pred){return S.tx.filter(pred).reduce((a,t)=>a+t.amount,0)}
 function balAt(d,m){ // solde de la dette à la fin du mois m
   let b=d.base,k=addM(d.baseMonth,1);while(k<=m&&b>0){b-=Math.min(b,d.min);k=addM(k,1)}
@@ -286,7 +286,7 @@ function txRow(t){const k=KIND[t.kind],e=S.envelopes.find(x=>x.id===t.env),d=S.d
   return`<button class="row" onclick="openTx('${t.id}')"><div class="dot">${t.kind==="out"&&e?e.icon:k.i}</div><div class="name"><div>${esc(lbl)}</div><small>${esc(sub)}</small></div><div class="val ${k.c}">${k.sign>0?"+":"−"}${eur(t.amount)}</div></button>`}
 function postRow(p){const v=val(cur,p),car=!setIn(cur,p)&&p.fixed&&v!==0,em=v===0&&!setIn(cur,p);
   const pd=p.type==="out"&&v>0?isPaid(cur,p.id):null;
-  return`<button class="row ${pd?"paidrow":""}" onclick="openPost('${p.id}')">${pd!==null?chk(p.id):""}<div class="dot">${p.type==="in"?"💶":(CAT_ICON[p.cat]||"🧾")}</div><div class="name"><div>${esc(p.name)}</div><small>${p.ask?(setIn(cur,p)?"Variable · encodé ✓":"Variable · à encoder ce mois-ci"):p.fixed?(car?"Fixe · reporté du mois passé":"Fixe, chaque mois"):"Ce mois-ci seulement"}</small></div><div class="val ${em?"empty":""} ${car?"carried":""} ${p.type==="in"&&!em?"c-in":""}">${em?"—":eur(v)}</div></button>`}
+  return`<button class="row ${pd?"paidrow":""}" onclick="openPost('${p.id}')">${pd!==null?chk(p.id):""}<div class="dot">${p.type==="in"?"💶":(CAT_ICON[p.cat]||"🧾")}</div><div class="name"><div>${esc(p.name)}</div><small>${p.ask?(setIn(cur,p)?"Variable · encodé ✓":"Variable · à encoder ce mois-ci"):p.fixed?freqLabel(p,car):"Ce mois-ci seulement"}</small></div><div class="val ${em?"empty":""} ${car?"carried":""} ${p.type==="in"&&!em?"c-in":""}">${em?"—":eur(v)}</div></button>`}
 function budget(){
   const m=month(cur),ins=S.posts.filter(p=>p.type==="in"&&active(p,cur)),outs=S.posts.filter(p=>p.type==="out"&&active(p,cur));
   const cats=[...new Set(outs.map(p=>p.cat||"Autres"))];
@@ -356,6 +356,18 @@ function incomeSources(){const base=(S.settings.sources||["Flexi Update-Pro","Vi
 function incomeBreakdown(m){const t=S.tx.filter(x=>x.kind==="in"&&mOf(x.date)===m);if(!t.length)return"";
   const g={};t.forEach(x=>{const k=x.note||"Autres rentrées";g[k]=g[k]||{s:0,n:0};g[k].s+=x.amount;g[k].n++});
   return Object.entries(g).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>`<button class="row" onclick="nav('hist')"><div class="dot">➕</div><div class="name"><div>${esc(k)}</div><small>${v.n} versement${v.n>1?"s":""} ce mois-ci · voir l'historique</small></div><div class="val c-in">${eur(v.s)}</div></button>`).join("")}
+
+function mDiff(a,b){const[ay,am]=a.split("-").map(Number),[by,bm]=b.split("-").map(Number);return(by*12+bm)-(ay*12+am)}
+function step(p){return p.freq==="q"?3:p.freq==="y"?12:1}
+function due(p,m){const st=step(p);if(st===1)return true;const d=mDiff(p.freqStart||p.from||S.start,m);return((d%st)+st)%st===0}
+function nextDue(p,m){let k=m;for(let i=0;i<13;i++){if(due(p,k))return k;k=addM(k,1)}return m}
+function freqLabel(p,car){const st=step(p);if(st===1)return car?"Fixe · reporté du mois passé":"Fixe, chaque mois";
+  const w=st===3?"Tous les 3 mois":"Une fois par an";return due(p,cur)?w+" · à payer ce mois-ci":w+" · prochain : "+mName(nextDue(p,addM(cur,1)),{month:"long",year:"numeric"})}
+function freqField(p){const f=p.freq||"m";return`<label class="field"><span>Fréquence (si montant fixe)</span><select id="pq">
+  <option value="m" ${f==="m"?"selected":""}>Chaque mois</option><option value="q" ${f==="q"?"selected":""}>Tous les 3 mois (trimestre)</option><option value="y" ${f==="y"?"selected":""}>Une fois par an</option></select>
+  <small class="muted" style="display:block;margin-top:5px">Pour un trimestre ou une année, ouvre ce poste au mois où le paiement tombe (ici : ${mName(cur,{month:"long"})}).</small></label>`}
+function readFreq(p){const q=$("pq");if(!q)return;const f=q.value;if(!p.fixed||f==="m"){delete p.freq;delete p.freqStart;return}
+  if(p.freq!==f||!p.freqStart)p.freqStart=cur;p.freq=f}
 /* ================= ACTIONS ================= */
 function nav(p){page=p;if(p==="plan")cur=ymNow();render();scrollTo({top:0})}
 document.querySelectorAll(".nav [data-p]").forEach(b=>b.onclick=()=>nav(b.dataset.p));
@@ -405,11 +417,12 @@ function openPost(id){const p=S.posts.find(x=>x.id===id),v=val(cur,p);
   openSheet(`<h2>${esc(p.name)}</h2><div class="sub">${mName(cur)}</div>
    <div class="amount"><input id="pa" inputmode="decimal" value="${v?String(v).replace(".",","):""}" placeholder="0" autofocus><em>€</em></div>
    ${askSwitch(p)}<div class="switch" id="pfw" style="${p.ask?"display:none":""}"><div><b>Montant fixe</b><small>Se reporte tout seul les mois suivants</small></div><button class="tog ${p.fixed?"on":""}" id="pf" onclick="this.classList.toggle('on')"></button></div>
+   ${freqField(p)}
    <label class="field"><span>Nom</span><input id="pn" value="${esc(p.name)}"></label>
    ${p.type==="out"?`<label class="field"><span>Catégorie</span><select id="pc">${catOpts(p.cat)}</select></label>`:""}
    <div class="btns"><button class="btn" onclick="savePost('${id}')">Enregistrer</button><button class="btn danger" onclick="delPost('${id}')">Supprimer à partir de ce mois</button></div>`)}
 function savePost(id){const p=S.posts.find(x=>x.id===id),raw=$("pa").value.trim();
-  if($("pn").value.trim())p.name=$("pn").value.trim();p.ask=tog("pk");p.fixed=p.ask?false:tog("pf");if($("pc"))p.cat=$("pc").value;
+  if($("pn").value.trim())p.name=$("pn").value.trim();p.ask=tog("pk");p.fixed=p.ask?false:tog("pf");if($("pc"))p.cat=$("pc").value;readFreq(p);
   S.months[cur]=S.months[cur]||{};if(raw===""){if(p.fixed)S.months[cur][p.id]=0;else delete S.months[cur][p.id]}else S.months[cur][p.id]=num(raw);
   save();closeSheet();render();toast("✓ Enregistré")}
 function delPost(id){const p=S.posts.find(x=>x.id===id);if(!confirm(`Supprimer « ${p.name} » à partir de ${mName(cur)} ? Les mois d'avant sont gardés.`))return;
@@ -419,9 +432,10 @@ function openNewPost(type){openSheet(`<h2>${type==="in"?"Nouvelle rentrée":"Nou
    <label class="field"><span>Montant</span><input id="pa" inputmode="decimal" placeholder="0"></label>
    ${type==="out"?`<label class="field"><span>Catégorie</span><select id="pc">${catOpts("Autres")}</select></label>`:""}
    ${askSwitch({type})}<div class="switch" id="pfw"><div><b>Montant fixe</b><small>Revient chaque mois</small></div><button class="tog on" id="pf" onclick="this.classList.toggle('on')"></button></div>
+   ${freqField({})}
    <button class="btn" style="width:100%" onclick="createPost('${type}')">Ajouter</button>`)}
 function createPost(type){const n=$("pn").value.trim();if(!n){toast("Donne un nom 🙂");return}
-  const p={id:uid(),name:n,type,ask:tog("pk"),from:cur};p.fixed=p.ask?false:tog("pf");if(type==="out")p.cat=$("pc").value;S.posts.push(p);
+  const p={id:uid(),name:n,type,ask:tog("pk"),from:cur};p.fixed=p.ask?false:tog("pf");readFreq(p);if(type==="out")p.cat=$("pc").value;S.posts.push(p);
   if($("pa").value.trim()){S.months[cur]=S.months[cur]||{};S.months[cur][p.id]=num($("pa").value)}save();closeSheet();render();toast("✓ Ajouté")}
 
 /* --- enveloppes --- */
