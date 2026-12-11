@@ -153,7 +153,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <script>
 /* ================= DATA ================= */
 const KEY="mon-budget-ramsey-v2";
-const APP_VERSION="10 · 11/12/2026";
+const APP_VERSION="11 · 11/12/2026";
 const CAT_ICON={"Logement & énergie":"🏠","Assurances":"🛡️","Voiture":"🚗","Téléphone & abonnements":"📱","Enfants":"🧒","Église":"⛪","Prêts":"🏦","Ponctuel":"📌","Autres":"🧾"};
 const STEPS=[
  {n:1,t:"Petite réserve d'urgence",d:"Mettre 1 000 € de côté pour les imprévus"},
@@ -195,9 +195,11 @@ function balAt(d,m){ // solde de la dette à la fin du mois m
 function curBal(d){return balAt(d,ymNow())}
 function minDue(d,m){if(d.mortgage&&!d.base)return m>=(d.baseMonth||S.start)?d.min:0;if(m<d.baseMonth)return 0;if(m===d.baseMonth)return d.min;const b=balAt(d,addM(m,-1));return Math.min(b,d.min)}
 function reserveAt(m){return(+S.settings.reserveStart||0)+txSum(t=>t.kind==="save"&&mOf(t.date)<=m)-txSum(t=>t.kind==="withdraw"&&mOf(t.date)<=m)}
+function envBud(e,m){return e.months&&e.months[m]!=null?e.months[m]:(+e.budget||0)}
+function extraPlan(m){return(S.extraPlan&&S.extraPlan[m])||0}
 function envSpent(e,m){return txSum(t=>t.kind==="out"&&t.env===e.id&&mOf(t.date)===m)}
-function envAvail(e,m){ if(!e.cumul)return e.budget-envSpent(e,m);
-  let tot=0,k=e.from||S.start;while(k<=m){tot+=e.budget;k=addM(k,1)}return tot-txSum(t=>t.kind==="out"&&t.env===e.id&&mOf(t.date)<=m)}
+function envAvail(e,m){ if(!e.cumul)return envBud(e,m)-envSpent(e,m);
+  let tot=0,k=e.from||S.start;while(k<=m){tot+=envBud(e,k);k=addM(k,1)}return tot-txSum(t=>t.kind==="out"&&t.env===e.id&&mOf(t.date)<=m)}
 function month(m){
   const r={inFix:0,outFix:0};S.posts.forEach(p=>{const v=val(m,p);if(p.type==="in")r.inFix+=v;else r.outFix+=v});
   r.inTx=txSum(t=>t.kind==="in"&&mOf(t.date)===m);r.in=r.inFix+r.inTx;
@@ -207,8 +209,8 @@ function month(m){
   r.extra=txSum(t=>t.kind==="debt"&&mOf(t.date)===m);
   r.plan=r.saved+r.extra-r.wd;
   r.reste=r.in-r.outFix-r.mins-r.spent-r.plan;
-  r.envBudget=S.envelopes.filter(e=>(e.from||S.start)<=m).reduce((a,e)=>a+(+e.budget||0),0);
-  r.planned=(+S.settings.planBase||0)+(+S.settings.planExtra||0);
+  r.envBudget=S.envelopes.filter(e=>(e.from||S.start)<=m).reduce((a,e)=>a+envBud(e,m),0);
+  r.planned=(+S.settings.planBase||0)+(+S.settings.planExtra||0)+extraPlan(m);
   r.toAssign=r.in-r.outFix-r.mins-r.envBudget-r.planned;
   return r}
 function openDebts(){return S.debts.filter(d=>!d.mortgage&&curBal(d)>0).sort((a,b)=>curBal(a)-curBal(b)||a.min-b.min)}
@@ -253,7 +255,7 @@ function stepCard(){
     <div class="action"><button class="btn gold" onclick="openQuick('save')">🐷 J'ai mis de côté</button></div>${freeBox(sim)}</div>`}
   if(s===2){const d=openDebts()[0],b=curBal(d),paid=Math.max(0,d.orig-b),pct=d.orig?paid/d.orig*100:0,sb=snowball();
     return`<div class="card step"><span class="badge">⚡ Étape 2 sur 7 · Boule de neige</span><h2>Cible : ${esc(d.name)}</h2>
-    <p>Encore <b>${eur(b)}</b>. En plus de la mensualité de ${eur(d.min)}, mets <b>${eur(sb)}</b> par mois dessus.</p>
+    <p>Encore <b>${eur(b)}</b>. En plus de la mensualité de ${eur(d.min)}, mets <b>${eur(sb+extraPlan(ymNow()))}</b> ${extraPlan(ymNow())?"ce mois-ci":"par mois"} dessus.</p>
     <div class="prog"><i style="width:${pct}%"></i></div><div class="pl"><span><b>${eur(paid)}</b> remboursés</span><span>${eur(d.orig)}</span></div>
     <div class="action"><button class="btn gold" onclick="openQuick('debt','${d.id}')">⚡ J'ai remboursé en plus</button></div>${freeBox(sim)}</div>`}
   if(s===3){const tgt=3*monthlyNeed(),pct=Math.min(100,r/tgt*100);return`<div class="card step"><span class="badge">🛡️ Étape 3 sur 7</span><h2>Réserve complète</h2>
@@ -265,7 +267,7 @@ function freeBox(sim){if(!sim.freedom)return sim.none?`<div class="hint">Fixe da
   return`<div class="free"><div class="ic">🗽</div><div><small>Date de liberté (plus aucun crédit)</small><b>${mName(sim.freedom)}</b></div></div>`}
 function home(){
   const m=month(cur),isNow=cur===ymNow(),done=m.plan,goal=m.planned;
-  const envs=S.envelopes.filter(e=>e.budget>0||envSpent(e,cur)>0);
+  const envs=S.envelopes.filter(e=>envBud(e,cur)>0||envSpent(e,cur)>0);
   const recent=S.tx.filter(t=>mOf(t.date)===cur).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,5);
   return`<div class="top">${monthNav()}<button class="ibtn" onclick="openSettings()">⚙️</button></div>
   <div class="hero"><div class="lbl">${isNow?"Il te reste ce mois-ci":"Reste pour ce mois"}${S.posts.some(p=>p.ask&&active(p,cur)&&!setIn(cur,p))?" · revenus pas encore tous encodés":""}</div>
@@ -276,8 +278,8 @@ function home(){
   ${payCard()}
   ${goal>0?`<div class="card"><h3>Mon plan du mois <span>${eur(done)} / ${eur(goal)}</span></h3><div class="prog green" style="margin-top:0"><i style="width:${Math.min(100,goal?done/goal*100:0)}%"></i></div>
    <p class="muted" style="margin:6px 0 0;font-size:13px">${done>=goal?"✅ Plan du mois tenu, bravo !":"Encore "+eur(goal-done)+" à mettre "+(stepNow()===2?"sur ta dette cible":"de côté")+" ce mois-ci."}</p></div>`:""}
-  <div class="card"><h3>Mes enveloppes <a onclick="nav('budget')">Gérer</a></h3>
-   ${envs.length?envs.map(e=>{const av=envAvail(e,cur),sp=envSpent(e,cur),bud=e.cumul?av+sp:e.budget,pct=bud>0?Math.min(100,sp/bud*100):100;
+  <div class="card"><h3>Mes enveloppes <a onclick="openDispatch()">Répartir</a></h3>${m.toAssign>0.5?`<div class="hint" style="margin:0 0 8px">💡 ${eur(m.toAssign)} sans mission ce mois-ci. <a style="font-weight:800;text-decoration:underline;cursor:pointer" onclick="openDispatch()">Répartir</a></div>`:""}
+   ${envs.length?envs.map(e=>{const av=envAvail(e,cur),sp=envSpent(e,cur),bud=e.cumul?av+sp:envBud(e,cur),pct=bud>0?Math.min(100,sp/bud*100):100;
      return`<button class="env" style="display:block;width:100%;text-align:left" onclick="openQuick('out',null,'${e.id}')"><div class="t"><span>${e.icon||"✉️"} ${esc(e.name)}</span><span class="${av<0?"c-out":""}">${av<0?"Dépassé de "+eur(-av):"Reste "+eur(av)}</span></div>
      <div class="prog ${av<0?"red":pct>80?"":"green"}"><i style="width:${pct}%"></i></div></button>`}).join(""):`<p class="muted" style="margin:0;font-size:14px">Fixe un budget pour tes courses, ton essence… dans l'onglet Budget.</p>`}</div>
   <div class="card"><h3>Derniers mouvements <a onclick="nav('hist')">Tout voir</a></h3>${recent.length?recent.map(txRow).join(""):`<p class="muted" style="margin:0;font-size:14px">Rien encore ce mois-ci. Appuie sur ＋ pour encoder.</p>`}</div>`}
@@ -293,7 +295,7 @@ function budget(){
   const cats=[...new Set(outs.map(p=>p.cat||"Autres"))];
   const dmins=S.debts.map(d=>[d,minDue(d,cur)]).filter(x=>x[1]>0);
   return`<div class="top">${monthNav()}<button class="ibtn" onclick="openSettings()">⚙️</button></div>
-  ${m.toAssign!==0?`<div class="hint">${m.toAssign>0?`💡 <b>${eur(m.toAssign)}</b> n'ont pas encore de mission ce mois-ci. Mets-les dans une enveloppe ou dans ton plan (règle Ramsey : chaque euro a une mission).`:`⚠️ Ton budget prévoit <b>${eur(-m.toAssign)}</b> de plus que tes rentrées. Réduis une enveloppe ou ton plan.`}</div>`:`<div class="hint" style="background:var(--in-soft);color:#0d5c37">✅ Chaque euro a une mission ce mois-ci.</div>`}
+  ${m.toAssign!==0?`<div class="hint">${m.toAssign>0?`💡 <b>${eur(m.toAssign)}</b> n'ont pas encore de mission ce mois-ci. Mets-les dans une enveloppe ou dans ton plan (règle Ramsey : chaque euro a une mission).<br><button class="btn gold" style="width:100%;margin-top:10px" onclick="openDispatch()">🎯 Répartir ces ${eur(m.toAssign)}</button>`:`⚠️ Ton budget prévoit <b>${eur(-m.toAssign)}</b> de plus que tes rentrées. Réduis une enveloppe ou ton plan.`}</div>`:`<div class="hint" style="background:var(--in-soft);color:#0d5c37">✅ Chaque euro a une mission ce mois-ci.</div>`}
   <div class="card"><h3>Rentrées <span class="c-in">${eur(m.in)}</span></h3>${ins.map(postRow).join("")}
    ${incomeBreakdown(cur)}
    <div class="daygrp">Revenus ponctuels (paie à la semaine, ventes…)</div><div class="chips" style="margin:6px 0 0">${incomeSources().map(n=>`<button class="chip" data-n="${esc(n)}" onclick="openQuick('in');qSet('note',this.dataset.n)">＋ ${esc(n)}</button>`).join("")}</div>
@@ -301,7 +303,7 @@ function budget(){
   <div class="card"><h3>Charges fixes <span>${eur(m.outFix)}</span></h3>${cats.map(c=>`<div class="daygrp">${CAT_ICON[c]||"🧾"} ${esc(c)}</div>${outs.filter(p=>(p.cat||"Autres")===c).map(postRow).join("")}`).join("")}
    <button class="add" onclick="openNewPost('out')">＋ Ajouter une charge</button></div>
   <div class="card"><h3>Mensualités de crédits <span>${eur(m.mins)}</span></h3>${dmins.map(([d,v])=>`<button class="row ${isPaid(cur,"d:"+d.id)?"paidrow":""}" onclick="openDebt('${d.id}')">${chk("d:"+d.id)}<div class="dot">${d.mortgage?"🏡":"💳"}</div><div class="name"><div>${esc(d.name)}</div><small>${d.mortgage?"Prêt maison · étape 6":"Reste "+eur(curBal(d))}</small></div><div class="val">${eur(v)}</div></button>`).join("")||'<p class="muted" style="margin:0">Aucune</p>'}</div>
-  <div class="card"><h3>Enveloppes du quotidien <span>${eur(m.envBudget)}</span></h3>${S.envelopes.map(e=>{const sp=envSpent(e,cur);return`<button class="row" onclick="openEnv('${e.id}')"><div class="dot">${e.icon||"✉️"}</div><div class="name"><div>${esc(e.name)}</div><small>${e.cumul?"Cagnotte : le reste s'accumule · dispo "+eur(envAvail(e,cur)):"Dépensé "+eur(sp)}</small></div><div class="val ${e.budget?"":"empty"}">${e.budget?eur(e.budget):"À fixer"}</div></button>`}).join("")}
+  <div class="card"><h3>Enveloppes du quotidien <span>${eur(m.envBudget)}</span></h3><button class="btn gold" style="width:100%;margin-bottom:6px" onclick="openDispatch()">🎯 Répartir l'argent du mois</button>${S.envelopes.map(e=>{const sp=envSpent(e,cur);return`<button class="row" onclick="openEnv('${e.id}')"><div class="dot">${e.icon||"✉️"}</div><div class="name"><div>${esc(e.name)}</div><small>${e.cumul?"Cagnotte : le reste s'accumule · dispo "+eur(envAvail(e,cur)):"Dépensé "+eur(sp)}</small></div><div class="val ${envBud(e,cur)?"":"empty"}">${envBud(e,cur)?eur(envBud(e,cur)):"À fixer"}${e.months&&e.months[cur]!=null?`<small class="muted" style="display:block;font-size:11px;font-weight:600">ce mois-ci</small>`:""}</div></button>`}).join("")}
    <button class="add" onclick="openEnv()">＋ Ajouter une enveloppe</button></div>
   <div class="card"><h3>Résumé du mois</h3>
    ${[["Rentrées",m.in,"c-in"],["Charges fixes",-m.outFix],["Mensualités",-m.mins],["Dépenses encodées",-m.spent],["Épargne / remboursements en plus",-m.plan,"c-sav"]].map(x=>`<div class="pl" style="padding:5px 0;font-size:15px"><span>${x[0]}</span><b class="${x[2]||""}">${eur(x[1])}</b></div>`).join("")}
@@ -377,6 +379,32 @@ function readUntil(p){const u=$("pu");if(!u)return;if(u.value&&u.value>=(p.from|
 
 async function forceUpdate(){toast("🔄 Mise à jour…");try{if("serviceWorker" in navigator){const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()))}
   if(window.caches){const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}}catch(e){}location.replace(location.pathname+"?u="+Date.now())}
+
+let disp={};
+function dispBase(m){const r=month(m);return r.in-r.outFix-r.mins-(+S.settings.planBase||0)-(+S.settings.planExtra||0)}
+function openDispatch(){const m=cur,envs=S.envelopes.filter(e=>(e.from||S.start)<=m);disp={};envs.forEach(e=>disp[e.id]=envBud(e,m));disp.__debt=extraPlan(m);drawDispatch()}
+function drawDispatch(){const m=cur,base=dispBase(m),envs=S.envelopes.filter(e=>(e.from||S.start)<=m);
+  const used=Object.values(disp).reduce((a,v)=>a+(+v||0),0),left=Math.round((base-used)*100)/100;
+  const row=(id,icon,name,sub)=>`<div class="stepper"><div style="min-width:0"><b>${icon} ${esc(name)}</b>${sub?`<br><small class="muted">${sub}</small>`:""}</div>
+    <div class="ctl"><button onclick="dAdj('${id}',-10)">−</button><input inputmode="decimal" value="${disp[id]?String(disp[id]).replace(".",","):""}" placeholder="0" onchange="dSet('${id}',this.value)" style="width:80px;text-align:center;font-weight:800;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:8px 4px;font-family:inherit"><button onclick="dAdj('${id}',10)">+</button></div></div>`;
+  const tgt=openDebts()[0];
+  openSheet(`<h2>Répartir l'argent de ${mName(m,{month:"long"})}</h2>
+   <div class="sub">Après tes charges fixes, tes mensualités et ton plan de ${eur((+S.settings.planBase||0)+(+S.settings.planExtra||0))}, il te reste <b>${eur(base)}</b> à donner une mission.</div>
+   <div class="free" style="margin:0 0 10px;background:${left<-0.009?"var(--out-soft)":left>0.009?"var(--gold-soft)":"var(--in-soft)"}"><div class="ic">${left<-0.009?"⚠️":left>0.009?"💰":"✅"}</div><div><small>${left<-0.009?"Tu as réparti plus que ce que tu as":left>0.009?"Encore à répartir":"Chaque euro a une mission"}</small><b style="color:var(--ink)">${eur(Math.abs(left))}</b></div></div>
+   <div class="chips"><button class="chip" onclick="dAuto()">⚖️ Répartir automatiquement</button><button class="chip" onclick="dDefault()">↺ Budgets habituels</button>${left>0.009?`<button class="chip" onclick="dRest('__debt')">⚡ Le reste sur ma dette</button>`:""}</div>
+   ${envs.map(e=>row(e.id,e.icon||"✉️",e.name,e.cumul?"Cagnotte":"Habituel : "+eur(+e.budget||0))).join("")}
+   ${tgt?row("__debt","⚡","En plus sur "+tgt.name,"Ramsey : le surplus accélère la boule de neige"):""}
+   <div class="btns" style="margin-top:12px"><button class="btn" onclick="saveDispatch()">Valider la répartition</button></div>
+   <p class="note">La répartition vaut pour ${mName(m,{month:"long",year:"numeric"})} seulement. Les mois suivants reprennent tes budgets habituels.</p>`)}
+function dSet(id,v){disp[id]=Math.max(0,num(v));drawDispatch()}
+function dAdj(id,d){disp[id]=Math.max(0,(+disp[id]||0)+d);drawDispatch()}
+function dDefault(){S.envelopes.forEach(e=>{if(e.id in disp)disp[e.id]=+e.budget||0});disp.__debt=0;drawDispatch()}
+function dRest(id){const base=dispBase(cur),used=Object.entries(disp).filter(([k])=>k!==id).reduce((a,[,v])=>a+(+v||0),0);disp[id]=Math.max(0,Math.round((base-used)*100)/100);drawDispatch()}
+function dAuto(){const base=Math.max(0,dispBase(cur)),ids=Object.keys(disp).filter(k=>k!=="__debt"),w=ids.map(k=>+((S.envelopes.find(e=>e.id===k)||{}).budget)||0),tw=w.reduce((a,b)=>a+b,0);
+  if(!tw){toast("Fixe d'abord un budget habituel pour tes enveloppes");return}
+  let sum=0;if(base>=tw){ids.forEach((k,i)=>{disp[k]=w[i];sum+=w[i]})}else{ids.forEach((k,i)=>{disp[k]=Math.floor(base*w[i]/tw);sum+=disp[k]})}disp.__debt=Math.round((base-sum)*100)/100;if(!openDebts().length){disp[ids[0]]+=disp.__debt;disp.__debt=0}drawDispatch()}
+function saveDispatch(){const m=cur;S.envelopes.forEach(e=>{if(e.id in disp){e.months=e.months||{};if((+disp[e.id]||0)===(+e.budget||0))delete e.months[m];else e.months[m]=+disp[e.id]||0}});
+  S.extraPlan=S.extraPlan||{};if(disp.__debt)S.extraPlan[m]=+disp.__debt;else delete S.extraPlan[m];save();closeSheet();render();toast("✓ Répartition enregistrée")}
 /* ================= ACTIONS ================= */
 function nav(p){page=p;if(p==="plan")cur=ymNow();render();scrollTo({top:0})}
 document.querySelectorAll(".nav [data-p]").forEach(b=>b.onclick=()=>nav(b.dataset.p));
