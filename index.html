@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#0f3d2e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Budget">
+<meta name="apple-mobile-web-app-title" content="Baby Steps">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Mon Budget · Baby Steps</title>
+<title>Mes Baby Steps</title>
 <style>
 :root{--bg:#f4f6f3;--card:#fff;--ink:#17201c;--muted:#6b7a72;--line:#e8ece9;--in:#1f9d61;--in-soft:#e3f5ec;--out:#e2574c;--out-soft:#fdecea;--sav:#2f6fdb;--sav-soft:#e6eefc;--gold:#f2a60c;--gold-soft:#fff4dc;--hero:#0f3d2e;--hero2:#17604a;--shadow:0 6px 24px rgba(15,61,46,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -132,16 +132,26 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .paidrow .name div{text-decoration:line-through;color:var(--muted)}
 .daygrp{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;padding:14px 2px 2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid2 small{display:block;color:var(--muted);font-size:12px}
+.grid2 b{font-size:18px;font-variant-numeric:tabular-nums}
+.herobody p{margin:0 0 4px;opacity:.95;font-size:15px}
+.hero .prog{background:rgba(255,255,255,.18)}
+.hero .pl{color:rgba(255,255,255,.8)}.hero .pl b{color:#fff}
+.hero .action{position:relative;z-index:1}
+.free b{text-transform:none}
+.free b::first-letter{text-transform:uppercase}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
 <nav class="nav" id="nav" hidden><div class="in">
   <button data-p="home"><span>🏠</span>Accueil</button>
-  <button data-p="budget"><span>📋</span>Budget</button>
-  <button class="fab" onclick="openQuick()" aria-label="Ajouter">＋</button>
-  <button data-p="plan"><span>🎯</span>Mon plan</button>
-  <button data-p="hist"><span>🕘</span>Historique</button>
+  <button data-p="steps"><span>🪜</span>Étapes</button>
+  <button class="fab" onclick="openQuick()" aria-label="Encoder">＋</button>
+  <button data-p="debts"><span>💳</span>Dettes</button>
+  <button data-p="hist"><span>🕘</span>Journal</button>
 </div></nav>
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet"></div>
@@ -151,427 +161,266 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <input type="file" id="file" accept="application/json,.json" hidden>
 
 <script>
-/* ================= DATA ================= */
+/* ================= DONNÉES ================= */
 const KEY="mon-budget-ramsey-v2";
-const APP_VERSION="18 · 11/12/2026";
-const CAT_ICON={"Logement & énergie":"🏠","Assurances":"🛡️","Voiture":"🚗","Téléphone & abonnements":"📱","Enfants":"🧒","Église":"⛪","Prêts":"🏦","Ponctuel":"📌","Autres":"🧾"};
+const APP_VERSION="20 · Baby Steps · 16/12/2026";
 const STEPS=[
- {n:1,t:"Petite réserve d'urgence",d:"Mettre 1 000 € de côté pour les imprévus"},
- {n:2,t:"Boule de neige des dettes",d:"Rembourser toutes les dettes sauf la maison, de la plus petite à la plus grosse"},
- {n:3,t:"Réserve complète",d:"3 à 6 mois de dépenses de côté"},
- {n:4,t:"Préparer la pension",d:"Investir 15 % des revenus pour la retraite"},
- {n:5,t:"Études des enfants",d:"Mettre de côté pour Louis et Mélia"},
- {n:6,t:"Rembourser la maison",d:"Solder le prêt hypothécaire plus vite"},
- {n:7,t:"Construire et donner",d:"Faire grandir son patrimoine et être généreux"}];
-const KIND={out:{t:"Dépense",i:"💸",c:"c-out",sign:-1},in:{t:"Revenu",i:"💶",c:"c-in",sign:1},save:{t:"Épargne",i:"🐷",c:"c-sav",sign:-1},withdraw:{t:"Retrait",i:"↩️",c:"c-out",sign:1},debt:{t:"Rembours.",i:"⚡",c:"c-sav",sign:-1}};
-const DEFAULT=()=>({v:2,start:ymNow(),settings:{starter:1000,reserveStart:0,planBase:200,planExtra:0},
- posts:[{id:uid(),name:"Salaire",type:"in",fixed:true,from:ymNow()},{id:uid(),name:"Loyer",type:"out",cat:"Logement & énergie",fixed:true,from:ymNow()}],
- months:{},envelopes:[{id:uid(),name:"Courses",icon:"🛒",budget:0},{id:uid(),name:"Essence",icon:"⛽",budget:0},{id:uid(),name:"Loisirs & resto",icon:"🍕",budget:0}],
- debts:[],tx:[],done:[]});
+ {n:1,i:"🛟",t:"Petite réserve d'urgence",d:"1 000 € de côté pour les imprévus, pour ne plus devoir emprunter au premier pépin."},
+ {n:2,i:"⚡",t:"Boule de neige des dettes",d:"Rembourser toutes les dettes sauf la maison, de la plus petite à la plus grosse."},
+ {n:3,i:"🛡️",t:"Réserve complète",d:"3 à 6 mois de dépenses de côté."},
+ {n:4,i:"🧓",t:"Préparer la pension",d:"Mettre environ 15 % des revenus de côté pour la retraite."},
+ {n:5,i:"🎓",t:"Études de Louis et Mélia",d:"Épargner pour leurs études."},
+ {n:6,i:"🏡",t:"Rembourser la maison",d:"Tout l'argent libéré va sur le prêt maison."},
+ {n:7,i:"🌱",t:"Construire et donner",d:"Faire grandir son patrimoine et être généreux."}];
+const TIPS={
+ 1:["Ne touche pas à ta réserve, sauf vraie urgence (voiture, santé, chaudière). Une promo n'est pas une urgence.","Vends ce qui ne te sert plus sur Vinted : chaque vente rapproche les 1 000 €.","Ton ordre permanent de 200 € part le lendemain du salaire. Ne le modifie pas."],
+ 2:["Règle n° 1 : ne plus emprunter. Pas de nouveau crédit, pas de paiement en plusieurs fois, pas de retrait sur la carte Cofidis.","Les mensualités des dettes soldées ne repartent pas en dépenses : elles s'ajoutent à la dette suivante.","Chaque revenu en plus (Jims, Update-Pro, Vinted, impôts) peut partir directement sur la dette cible.","Cofidis : ta mensualité est un pourcentage de la dette. Garde un montant fixe (environ 420 €) même quand le minimum baisse."],
+ 3:["Plus de dettes à part la maison 🎉 Les mensualités libérées remplissent maintenant ta réserve.","La réserve complète reste sur MeDirect : on n'y touche qu'en cas de vraie urgence."],
+ 4:["Les étapes 4, 5 et 6 avancent en même temps.","Pense à l'épargne-pension (avantage fiscal) et à la pension complémentaire de ton employeur."],
+ 6:["Mets les remboursements en plus d'abord sur la partie de la maison qui a des intérêts.","Avant chaque remboursement anticipé, préviens la SWCS et demande que la mensualité reste la même."]};
+const KIND={save:{t:"Épargne",i:"🐷",c:"c-sav",s:"+"},debt:{t:"Remboursement en plus",i:"⚡",c:"c-in",s:"−"},withdraw:{t:"Retrait de la réserve",i:"↩️",c:"c-out",s:"−"}};
+const DEF_SET={starter:1000,reserveStart:0,planBase:200,planExtra:0,reserveMonths:3,monthlyNeed:2870,step45:0,birth:"1993-11",goalAge:46,order:"snowball"};
 
-let S=migrate(load()), page="home", cur=ymNow(), quick={kind:"out"};
-function migrate(s){if(!s)return s;s.migs=s.migs||[];
-  if(!s.migs.includes("rate-rec2")){(s.debts||[]).forEach(d=>{if(/records cr.dit 2/i.test(d.name)&&!d.rate)d.rate=8.5});s.migs.push("rate-rec2");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
-  if(!s.migs.includes("rate-cofidis")){(s.debts||[]).forEach(d=>{if(/cofidis/i.test(d.name)&&!d.rate)d.rate=13.28});s.migs.push("rate-cofidis");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
-  if(!s.migs.includes("rate-rec1")){(s.debts||[]).forEach(d=>{if(/records cr.dit 1/i.test(d.name)&&!d.rate)d.rate=2.5});s.migs.push("rate-rec1");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
-  if(!s.migs.includes("pietra-lump")){(s.debts||[]).forEach(d=>{if(/pietra|cossu/i.test(d.name)){d.lump=true;d.lumpNote="Avec le remboursement d'impôts"}});s.migs.push("pietra-lump");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
-  if(!s.migs.includes("voiture-payee")){s.posts=(s.posts||[]).filter(p=>!(/voiture reb/i.test(p.name)&&(p.from||"")<="2026-12"&&!p.until));s.migs.push("voiture-payee");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
-  if(!s.migs.includes("maison-split")){s.posts=(s.posts||[]).filter(p=>!/^loyer$/i.test(p.name));s.debts=(s.debts||[]).filter(d=>!(d.mortgage&&!d.base));
-    s.debts.push({id:"xm13",name:"Maison SWCS (1,3 %)",base:135776.65,orig:135776.65,min:533.19,rate:1.3,baseMonth:"2026-12",baseDate:"2026-12-11",mortgage:true},
-                 {id:"xm00",name:"Maison SWCS (0 %)",base:48392.16,orig:48392.16,min:194.85,rate:0,baseMonth:"2026-12",baseDate:"2026-12-11",mortgage:true});
-    s.settings.houseExtra=s.settings.houseExtra||500;s.migs.push("maison-split");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
-  if(!s.migs.includes("plan200")){if(s.settings&&+s.settings.planExtra===150)s.settings.planExtra=0;s.migs.push("plan200");try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
-  return s}
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.posts)return s}catch(e){}return null}
+let S=migrate(load()),page="home",histM=ymNow(),quick={};
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.debts)return s}catch(e){}return null}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("⚠️ Impossible d'enregistrer")}}
+function migrate(s){if(!s)return s;s.settings=Object.assign({},DEF_SET,s.settings||{});s.tx=s.tx||[];s.done=s.done||[];s.migs=s.migs||[];s.debts=s.debts||[];
+  const add=(k,f)=>{if(!s.migs.includes(k)){f();s.migs.push(k)}};
+  add("rate-rec2",()=>s.debts.forEach(d=>{if(/records cr.dit 2/i.test(d.name)&&!d.rate)d.rate=8.5}));
+  add("rate-cofidis",()=>s.debts.forEach(d=>{if(/cofidis/i.test(d.name)&&!d.rate)d.rate=13.28}));
+  add("rate-rec1",()=>s.debts.forEach(d=>{if(/records cr.dit 1/i.test(d.name)&&!d.rate)d.rate=2.5}));
+  add("pietra-lump",()=>s.debts.forEach(d=>{if(/pietra|cossu/i.test(d.name)){d.lump=true;d.lumpNote="Avec le remboursement d'impôts"}}));
+  add("plan200",()=>{if(+s.settings.planExtra===150)s.settings.planExtra=0});
+  add("maison-split",()=>{s.debts=s.debts.filter(d=>!(d.mortgage&&!d.base));if(!s.debts.some(d=>d.mortgage))s.debts.push(
+    {id:"xm13",name:"Maison SWCS (1,3 %)",base:135776.65,orig:135776.65,min:533.19,rate:1.3,baseMonth:"2026-12",baseDate:"2026-12-11",mortgage:true},
+    {id:"xm00",name:"Maison SWCS (0 %)",base:48392.16,orig:48392.16,min:194.85,rate:0,baseMonth:"2026-12",baseDate:"2026-12-11",mortgage:true})});
+  add("cofidis-220",()=>s.debts.forEach(d=>{if(/cofidis/i.test(d.name)&&+d.min===230)d.min=220.22}));
+  add("babysteps-v20",()=>{s.tx=s.tx.filter(t=>["save","withdraw","debt"].includes(t.kind))});
+  try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}return s}
+
+/* ================= OUTILS ================= */
 function ymNow(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function addM(m,n){let[y,mo]=m.split("-").map(Number);mo+=n;while(mo>12){mo-=12;y++}while(mo<1){mo+=12;y--}return y+"-"+String(mo).padStart(2,"0")}
-function mName(m,o){const[y,mo]=m.split("-");return new Date(y,mo-1,1).toLocaleDateString("fr-BE",o||{month:"long",year:"numeric"})}
-function dName(d){const x=new Date(d+"T12:00");const t=today();if(d===t)return"Aujourd'hui";const y=new Date();y.setDate(y.getDate()-1);if(x.toDateString()===y.toDateString())return"Hier";return x.toLocaleDateString("fr-BE",{weekday:"long",day:"numeric",month:"long"})}
+function mDiff(a,b){const[ay,am]=a.split("-").map(Number),[by,bm]=b.split("-").map(Number);return(by*12+bm)-(ay*12+am)}
+function mName(m,short){if(!m)return"—";const[y,mo]=m.split("-");return new Date(y,mo-1,1).toLocaleDateString("fr-BE",short?{month:"short",year:"numeric"}:{month:"long",year:"numeric"})}
+function dName(d){const x=new Date(d+"T12:00");if(d===today())return"Aujourd'hui";return x.toLocaleDateString("fr-BE",{weekday:"short",day:"numeric",month:"long"})}
+function ageAt(m){return Math.floor(mDiff(S.settings.birth,m)/12)}
+function goalMonth(){return addM(S.settings.birth,12*(+S.settings.goalAge||46))}
 const eur=(n,d)=>{n=Math.round(n*100)/100;const dd=d!=null?d:(Number.isInteger(n)?0:2);return(n<0?"−":"")+Math.abs(n).toLocaleString("fr-BE",{minimumFractionDigits:dd,maximumFractionDigits:dd})+" €"};
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>"x"+Math.random().toString(36).slice(2,9);
 const num=s=>{const n=parseFloat(String(s).replace(/\s/g,"").replace(",","."));return isNaN(n)?0:Math.round(n*100)/100};
 const mOf=d=>d.slice(0,7);
+const $=id=>document.getElementById(id);
+function tog(id){return $(id)&&$(id).classList.contains("on")}
+function plural(n,w){return n+" "+w+(n>1&&!/s$/.test(w)?"s":"")}
 
 /* ================= CALCULS ================= */
-function active(p,m){return(!p.from||p.from<=m)&&(!p.until||m<=p.until)}
-function setIn(m,p){return S.months[m]&&p.id in S.months[m]}
-function val(m,p){if(!active(p,m))return 0;if(setIn(m,p))return S.months[m][p.id];
-  if(p.fixed){if(!due(p,m))return 0;let k=addM(m,-1);while(k>=S.start){if(setIn(k,p))return S.months[k][p.id];k=addM(k,-1)}return p.def||0}return 0}
-function txSum(pred){return S.tx.filter(pred).reduce((a,t)=>a+t.amount,0)}
-function balAt(d,m){ // solde de la dette à la fin du mois m (intérêts compris)
-  const r=(+d.rate||0)/1200,ex=k=>txSum(t=>t.kind==="debt"&&t.debt===d.id&&t.date>=d.baseDate&&mOf(t.date)===k);
+function txSum(p){return S.tx.filter(p).reduce((a,t)=>a+t.amount,0)}
+function balAt(d,m){const r=(+d.rate||0)/1200,ex=k=>txSum(t=>t.kind==="debt"&&t.debt===d.id&&t.date>=d.baseDate&&mOf(t.date)===k);
   let b=d.base-txSum(t=>t.kind==="debt"&&t.debt===d.id&&t.date>=d.baseDate&&mOf(t.date)<=d.baseMonth),k=addM(d.baseMonth,1);
-  while(k<=m&&b>0){b+=b*r;b-=Math.min(b,d.min);b-=ex(k);k=addM(k,1)}
-  return Math.max(0,Math.round(b*100)/100)}
+  while(k<=m&&b>0){b+=b*r;b-=Math.min(b,d.min);b-=ex(k);k=addM(k,1)}return Math.max(0,Math.round(b*100)/100)}
 function curBal(d){return balAt(d,ymNow())}
-function minDue(d,m){if(d.mortgage&&!d.base)return m>=(d.baseMonth||S.start)?d.min:0;if(m<d.baseMonth)return 0;if(m===d.baseMonth)return d.min;const b=balAt(d,addM(m,-1));return Math.min(b,d.min)}
-function reserveAt(m){return(+S.settings.reserveStart||0)+txSum(t=>t.kind==="save"&&mOf(t.date)<=m)-txSum(t=>t.kind==="withdraw"&&mOf(t.date)<=m)}
-function envBud(e,m){return e.months&&e.months[m]!=null?e.months[m]:(+e.budget||0)}
-function extraPlan(m){return(S.extraPlan&&S.extraPlan[m])||0}
-function envSpent(e,m){return txSum(t=>t.kind==="out"&&t.env===e.id&&mOf(t.date)===m)}
-function envAvail(e,m){ if(!e.cumul)return envBud(e,m)-envSpent(e,m);
-  let tot=0,k=e.from||S.start;while(k<=m){tot+=envBud(e,k);k=addM(k,1)}return tot-txSum(t=>t.kind==="out"&&t.env===e.id&&mOf(t.date)<=m)}
-function month(m){
-  const r={inFix:0,outFix:0};S.posts.forEach(p=>{const v=val(m,p);if(p.type==="in")r.inFix+=v;else r.outFix+=v});
-  r.inTx=txSum(t=>t.kind==="in"&&mOf(t.date)===m);r.in=r.inFix+r.inTx;
-  r.mins=S.debts.reduce((a,d)=>a+minDue(d,m),0);
-  r.spent=txSum(t=>t.kind==="out"&&mOf(t.date)===m);
-  r.saved=txSum(t=>t.kind==="save"&&mOf(t.date)===m);r.wd=txSum(t=>t.kind==="withdraw"&&mOf(t.date)===m);
-  r.extra=txSum(t=>t.kind==="debt"&&mOf(t.date)===m);
-  r.plan=r.saved+r.extra-r.wd;
-  r.reste=r.in-r.outFix-r.mins-r.spent-r.plan;
-  r.envBudget=S.envelopes.filter(e=>(e.from||S.start)<=m).reduce((a,e)=>a+envBud(e,m),0);
-  r.planned=(+S.settings.planBase||0)+(+S.settings.planExtra||0)+extraPlan(m);
-  r.toAssign=r.in-r.outFix-r.mins-r.envBudget-r.planned;
-  return r}
-function allOpen(){return S.debts.filter(d=>!d.mortgage&&curBal(d)>0)}
-function openDebts(){return S.debts.filter(d=>!d.mortgage&&!d.lump&&curBal(d)>0).sort((a,b)=>curBal(a)-curBal(b)||a.min-b.min)}
-function monthlyNeed(){const m=month(ymNow());return m.outFix+S.debts.filter(d=>d.mortgage).reduce((a,d)=>a+d.min,0)+m.envBudget}
-function snowball(){return(+S.settings.planBase||0)+(+S.settings.planExtra||0)+S.debts.filter(d=>!d.mortgage&&d.base>0&&curBal(d)===0).reduce((a,d)=>a+d.min,0)}
-function stepNow(){const r=reserveAt(ymNow()),st=+S.settings.starter||1000;
-  if(r<st)return 1;if(openDebts().length)return 2;if(r<3*monthlyNeed())return 3;return 4}
-function simulate(bonus){ // projection mois par mois
-  let r=reserveAt(ymNow()),st=+S.settings.starter||1000,m=ymNow();
-  const ds=S.debts.filter(d=>!d.mortgage&&!d.lump).map(d=>({id:d.id,b:curBal(d),min:d.min,r:(+d.rate||0)/1200}));
-  const A=(+S.settings.planBase||0)+(+S.settings.planExtra||0)+(bonus||0),out={},starterAt=r>=st?m:null;let sAt=starterAt;
-  if(A<=0&&ds.some(d=>d.b>0)&&r<st)return{none:true};
-  for(let i=0;i<480;i++){
-    if(ds.every(d=>d.b<=0)&&r>=st)break;
+function reserve(){return(+S.settings.reserveStart||0)+txSum(t=>t.kind==="save")-txSum(t=>t.kind==="withdraw")}
+const consumer=()=>S.debts.filter(d=>!d.mortgage);
+const houses=()=>S.debts.filter(d=>d.mortgage);
+function sortDebts(a){return a.sort(S.settings.order==="rate"?(x,y)=>(+y.rate||0)-(+x.rate||0)||curBal(x)-curBal(y):(x,y)=>curBal(x)-curBal(y)||(+y.rate||0)-(+x.rate||0))}
+function targets(){return sortDebts(consumer().filter(d=>!d.lump&&curBal(d)>0))}
+function openConsumer(){return consumer().filter(d=>curBal(d)>0)}
+function reserveTarget(){return(+S.settings.monthlyNeed||0)*(+S.settings.reserveMonths||3)}
+function plan(){return(+S.settings.planBase||0)+(+S.settings.planExtra||0)}
+function stepNow(){const r=reserve();if(r<S.settings.starter)return 1;if(openConsumer().length)return 2;if(r<reserveTarget())return 3;
+  return houses().some(d=>d.base>0&&curBal(d)>0)?6:7}
+function paidMins(){return consumer().filter(d=>d.base>0&&curBal(d)===0).reduce((a,d)=>a+d.min,0)}
+// Projection complète : réserve → dettes → réserve complète → maison
+function simulate(o){o=o||{};const bonus=o.bonus||0,minsOnly=o.minsOnly;
+  let r=reserve(),m=ymNow(),interest=0;const st=+S.settings.starter||1000,rt=reserveTarget(),s45=+S.settings.step45||0;
+  const cs=consumer().filter(d=>!d.lump).map(d=>({id:d.id,b:curBal(d),min:d.min,r:(+d.rate||0)/1200}));
+  const hs=houses().filter(d=>d.base>0).map(d=>({id:d.id,b:curBal(d),min:d.min,r:(+d.rate||0)/1200}));
+  const ev={debts:{}};if(r>=st)ev.starter=m;if(!cs.some(c=>c.b>0))ev.consumer=m;
+  const A=minsOnly?0:plan()+bonus;
+  for(let i=0;i<600;i++){if(cs.every(c=>c.b<=0)&&hs.every(h=>h.b<=0))break;
     m=addM(m,1);let pool=A;
-    if(r<st){const t=Math.min(st-r,pool);r+=t;pool-=t;if(r>=st&&!sAt)sAt=m}
-    ds.forEach(d=>{if(d.b<=0)pool+=d.min});
-    ds.forEach(d=>{if(d.b>0){d.b+=d.b*d.r;const p=Math.min(d.b,d.min);d.b-=p;pool+=d.min-p}});
-    if(r>=st)ds.filter(d=>d.b>0).sort((a,b)=>a.b-b.b).forEach(d=>{if(pool>0){const p=Math.min(d.b,pool);d.b-=p;pool-=p}});
-    ds.forEach(d=>{if(d.b<=0&&!out[d.id])out[d.id]=m});
-  }
-  const freedom=ds.length?ds.reduce((a,d)=>out[d.id]&&out[d.id]>a?out[d.id]:a,""):null;
-  return{starter:sAt,debts:out,freedom}}
+    [...cs,...hs].forEach(d=>{if(d.b<=0){if(!minsOnly)pool+=d.min;return}const it=d.b*d.r;interest+=it;d.b+=it;const p=Math.min(d.b,d.min);d.b-=p;if(!minsOnly)pool+=d.min-p});
+    if(!minsOnly){
+      if(r<st){const t=Math.min(st-r,pool);r+=t;pool-=t;if(r>=st&&!ev.starter)ev.starter=m}
+      if(r>=st){const order=S.settings.order==="rate"?(x,y)=>y.r-x.r||x.b-y.b:(x,y)=>x.b-y.b||y.r-x.r;
+        cs.filter(c=>c.b>0).sort(order).forEach(c=>{if(pool>0){const p=Math.min(c.b,pool);c.b-=p;pool-=p}})}
+      if(cs.every(c=>c.b<=0)){if(!ev.consumer)ev.consumer=m;
+        if(r<rt){const t=Math.min(rt-r,pool);r+=t;pool-=t}
+        if(r>=rt){if(!ev.reserve)ev.reserve=m;pool-=s45;hs.filter(h=>h.b>0).sort((x,y)=>y.r-x.r||x.b-y.b).forEach(h=>{if(pool>0){const p=Math.min(h.b,pool);h.b-=p;pool-=p}})}}}
+    cs.forEach(c=>{if(c.b<=0&&!ev.debts[c.id])ev.debts[c.id]=m});hs.forEach(h=>{if(h.b<=0&&!ev.debts[h.id])ev.debts[h.id]=m})}
+  if(!ev.consumer&&cs.every(c=>c.b<=0))ev.consumer=m;ev.house=hs.length?(hs.every(h=>h.b<=0)?m:null):null;ev.free=ev.house||ev.consumer;ev.interest=Math.round(interest);return ev}
+function monthDone(m){return txSum(t=>(t.kind==="save"||t.kind==="debt")&&mOf(t.date)===m)}
+function streak(){let n=0,k=ymNow();const first=S.tx.length?S.tx.map(t=>mOf(t.date)).sort()[0]:k;
+  while(k>=first){if(txSum(t=>t.kind==="withdraw"&&mOf(t.date)===k)>0)break;if(monthDone(k)>0)n++;else if(k!==ymNow())break;k=addM(k,-1)}return n}
 
-/* ================= RENDER ================= */
-function render(){
-  const A=document.getElementById("app"),N=document.getElementById("nav");
-  if(!S){N.hidden=true;A.innerHTML=`<div class="welcome"><img src="icon.svg" alt="" width="96" height="96" style="border-radius:24px;box-shadow:0 12px 30px rgba(15,61,46,.3)"><h2>Ton budget, étape par étape</h2>
-   <p>Encode tes rentrées et tes dépenses, suis tes enveloppes et avance dans les 7 Baby Steps. L'app s'adapte à ce que tu mets vraiment.</p>
-   <div class="btns"><button class="btn" onclick="pickFile()">📂 Importer mon fichier budget</button><button class="btn ghost" onclick="startEmpty()">Commencer de zéro</button></div>
-   <p class="note">Tes données restent sur ce téléphone. Rien n'est envoyé sur internet.</p></div>`;return}
+/* ================= AFFICHAGE ================= */
+function render(){const A=$("app"),N=$("nav");
+  if(!S){N.hidden=true;A.innerHTML=`<div class="welcome"><img src="icon.svg" alt="" width="96" height="96" style="border-radius:24px;box-shadow:0 12px 30px rgba(15,61,46,.3)"><h2>Mes Baby Steps</h2>
+   <p>Ta réserve, ta boule de neige et ta maison, étape par étape. L'app s'adapte à ce que tu mets vraiment.</p>
+   <div class="btns"><button class="btn" onclick="pickFile()">📂 Importer mon fichier</button><button class="btn ghost" onclick="startEmpty()">Commencer de zéro</button></div>
+   <p class="note">Tes données restent sur cet appareil. Rien n'est envoyé sur internet.</p></div>`;return}
   N.hidden=false;N.querySelectorAll("[data-p]").forEach(b=>b.classList.toggle("on",b.dataset.p===page));
-  A.innerHTML=page==="home"?home():page==="budget"?budget():page==="plan"?plan():hist();
-  checkWins();
-}
-function monthNav(){return`<div class="month"><button class="ibtn" onclick="go(-1)" ${cur<=S.start?"disabled":""}>‹</button><h1>${mName(cur)}</h1><button class="ibtn" onclick="go(1)">›</button></div>`}
-function stepCard(){
-  const s=stepNow(),r=reserveAt(ymNow()),st=+S.settings.starter||1000,sim=simulate();
-  if(s===1){const pct=Math.min(100,r/st*100);return`<div class="card step"><span class="badge">⭐ Étape 1 sur 7</span><h2>Petite réserve d'urgence</h2>
-    <p>Il manque <b>${eur(st-r)}</b> pour atteindre ${eur(st)}.${sim.starter?" Au rythme actuel : "+mName(sim.starter,{month:"long",year:"numeric"})+".":""}</p>
-    <div class="prog"><i style="width:${pct}%"></i></div><div class="pl"><span><b>${eur(r)}</b> de côté</span><span>${eur(st)}</span></div>
-    <div class="action"><button class="btn gold" onclick="openQuick('save')">🐷 J'ai mis de côté</button></div>${freeBox(sim)}</div>`}
-  if(s===2){const d=openDebts()[0],b=curBal(d),paid=Math.max(0,d.orig-b),pct=d.orig?paid/d.orig*100:0,sb=snowball();
-    return`<div class="card step"><span class="badge">⚡ Étape 2 sur 7 · Boule de neige</span><h2>Cible : ${esc(d.name)}</h2>
-    <p>Encore <b>${eur(b)}</b>. En plus de la mensualité de ${eur(d.min)}, mets <b>${eur(sb+extraPlan(ymNow()))}</b> ${extraPlan(ymNow())?"ce mois-ci":"par mois"} dessus.</p>
-    <div class="prog"><i style="width:${pct}%"></i></div><div class="pl"><span><b>${eur(paid)}</b> remboursés</span><span>${eur(d.orig)}</span></div>
-    <div class="action"><button class="btn gold" onclick="openQuick('debt','${d.id}')">⚡ J'ai remboursé en plus</button></div>${freeBox(sim)}</div>`}
-  if(s===3){const tgt=3*monthlyNeed(),pct=Math.min(100,r/tgt*100);return`<div class="card step"><span class="badge">🛡️ Étape 3 sur 7</span><h2>Réserve complète</h2>
-    <p>🎉 Plus aucune dette à part la maison ! Objectif : 3 mois de dépenses, soit ${eur(tgt)}.</p>
-    <div class="prog blue"><i style="width:${pct}%"></i></div><div class="pl"><span><b>${eur(r)}</b></span><span>${eur(tgt)}</span></div>
-    <div class="action"><button class="btn gold" onclick="openQuick('save')">🐷 J'ai mis de côté</button></div></div>`}
-  return`<div class="card step"><span class="badge">🚀 Étapes 4 à 7</span><h2>Bravo Daniel !</h2><p>Réserve complète et plus de dettes. Place à la pension, aux études des enfants et à la maison.</p></div>`}
-function freeBox(sim){if(!sim.freedom)return sim.none?`<div class="hint">Fixe dans « Mon plan » combien tu peux mettre chaque mois pour voir ta date de liberté.</div>`:"";
-  return`<div class="free"><div class="ic">🗽</div><div><small>Date de liberté (plus aucun crédit)</small><b>${mName(sim.freedom)}</b></div></div>`}
-function home(){
-  const m=month(cur),isNow=cur===ymNow(),done=m.plan,goal=m.planned;
-  const envs=S.envelopes.filter(e=>envBud(e,cur)>0||envSpent(e,cur)>0);
-  const recent=S.tx.filter(t=>mOf(t.date)===cur).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,5);
-  return`<div class="top">${monthNav()}<button class="ibtn" onclick="openSettings()">⚙️</button></div>
-  <div class="hero"><div class="lbl">${isNow?"Il te reste ce mois-ci":"Reste pour ce mois"}${S.posts.some(p=>p.ask&&active(p,cur)&&!setIn(cur,p))?" · revenus pas encore tous encodés":""}</div>
-   <div class="big ${m.reste<0?"neg":""}">${eur(m.reste,0)}</div>
-   <div class="stats"><div class="stat"><small>Rentrées</small><b>${eur(m.in,0)}</b></div><div class="stat"><small>Sorties</small><b>${eur(m.outFix+m.mins+m.spent,0)}</b></div><div class="stat"><small>Plan</small><b>${eur(m.plan,0)}</b></div></div></div>
-  ${askCard()}
-  ${isNow||cur>ymNow()?stepCard():""}
-  ${payCard()}
-  ${goal>0?`<div class="card"><h3>Mon plan du mois <span>${eur(done)} / ${eur(goal)}</span></h3><div class="prog green" style="margin-top:0"><i style="width:${Math.min(100,goal?done/goal*100:0)}%"></i></div>
-   <p class="muted" style="margin:6px 0 0;font-size:13px">${done>=goal?"✅ Plan du mois tenu, bravo !":"Encore "+eur(goal-done)+" à mettre "+(stepNow()===2?"sur ta dette cible":"de côté")+" ce mois-ci."}</p></div>`:""}
-  <div class="card"><h3>Mes enveloppes <a onclick="openDispatch()">Répartir</a></h3>${m.toAssign>0.5?`<div class="hint" style="margin:0 0 8px">💡 ${eur(m.toAssign)} sans mission ce mois-ci. <a style="font-weight:800;text-decoration:underline;cursor:pointer" onclick="openDispatch()">Répartir</a></div>`:""}
-   ${envs.length?envs.map(e=>{const av=envAvail(e,cur),sp=envSpent(e,cur),bud=e.cumul?av+sp:envBud(e,cur),pct=bud>0?Math.min(100,sp/bud*100):100;
-     return`<button class="env" style="display:block;width:100%;text-align:left" onclick="openQuick('out',null,'${e.id}')"><div class="t"><span>${e.icon||"✉️"} ${esc(e.name)}</span><span class="${av<0?"c-out":""}">${av<0?"Dépassé de "+eur(-av):"Reste "+eur(av)}</span></div>
-     <div class="prog ${av<0?"red":pct>80?"":"green"}"><i style="width:${pct}%"></i></div></button>`}).join(""):`<p class="muted" style="margin:0;font-size:14px">Fixe un budget pour tes courses, ton essence… dans l'onglet Budget.</p>`}</div>
-  <div class="card"><h3>Derniers mouvements <a onclick="nav('hist')">Tout voir</a></h3>${recent.length?recent.map(txRow).join(""):`<p class="muted" style="margin:0;font-size:14px">Rien encore ce mois-ci. Appuie sur ＋ pour encoder.</p>`}</div>`}
-function txRow(t){const k=KIND[t.kind],e=S.envelopes.find(x=>x.id===t.env),d=S.debts.find(x=>x.id===t.debt);
-  const lbl=t.note||(t.kind==="out"?(e?e.name:"Dépense"):t.kind==="debt"?(d?d.name:"Remboursement"):k.t);
-  const sub=(t.kind==="out"&&e&&t.note?e.name+" · ":"")+(t.kind==="debt"?"Remboursement en plus · ":"")+(t.kind==="save"?"Vers la réserve · ":"")+dName(t.date);
-  return`<button class="row" onclick="openTx('${t.id}')"><div class="dot">${t.kind==="out"&&e?e.icon:k.i}</div><div class="name"><div>${esc(lbl)}</div><small>${esc(sub)}</small></div><div class="val ${k.c}">${k.sign>0?"+":"−"}${eur(t.amount)}</div></button>`}
-function postRow(p){const v=val(cur,p),car=!setIn(cur,p)&&p.fixed&&v!==0,em=v===0&&!setIn(cur,p);
-  const pd=p.type==="out"&&v>0?isPaid(cur,p.id):null;
-  return`<button class="row ${pd?"paidrow":""}" onclick="openPost('${p.id}')">${pd!==null?chk(p.id):""}<div class="dot">${p.type==="in"?"💶":(CAT_ICON[p.cat]||"🧾")}</div><div class="name"><div>${esc(p.name)}</div><small>${p.ask?(setIn(cur,p)?"Variable · encodé ✓":"Variable · à encoder ce mois-ci"):p.fixed?freqLabel(p,car):"Ce mois-ci seulement"}${p.until&&p.fixed?" · jusqu'à "+mName(p.until,{month:"short",year:"numeric"}):""}</small></div><div class="val ${em?"empty":""} ${car?"carried":""} ${p.type==="in"&&!em?"c-in":""}">${em?"—":eur(v)}</div></button>`}
-function budget(){
-  const m=month(cur),ins=S.posts.filter(p=>p.type==="in"&&active(p,cur)),outs=S.posts.filter(p=>p.type==="out"&&active(p,cur));
-  const cats=[...new Set(outs.map(p=>p.cat||"Autres"))];
-  const dmins=S.debts.map(d=>[d,minDue(d,cur)]).filter(x=>x[1]>0);
-  return`<div class="top">${monthNav()}<button class="ibtn" onclick="openSettings()">⚙️</button></div>
-  ${m.toAssign!==0?`<div class="hint">${m.toAssign>0?`💡 <b>${eur(m.toAssign)}</b> n'ont pas encore de mission ce mois-ci. Mets-les dans une enveloppe ou dans ton plan (règle Ramsey : chaque euro a une mission).<br><button class="btn gold" style="width:100%;margin-top:10px" onclick="openDispatch()">🎯 Répartir ces ${eur(m.toAssign)}</button>`:`⚠️ Ton budget prévoit <b>${eur(-m.toAssign)}</b> de plus que tes rentrées. Réduis une enveloppe ou ton plan.`}</div>`:`<div class="hint" style="background:var(--in-soft);color:#0d5c37">✅ Chaque euro a une mission ce mois-ci.</div>`}
-  <div class="card"><h3>Rentrées <span class="c-in">${eur(m.in)}</span></h3>${ins.map(postRow).join("")}
-   ${incomeBreakdown(cur)}
-   <div class="daygrp">Revenus ponctuels (paie à la semaine, ventes…)</div><div class="chips" style="margin:6px 0 0">${incomeSources().map(n=>`<button class="chip" data-n="${esc(n)}" onclick="openQuick('in');qSet('note',this.dataset.n)">＋ ${esc(n)}</button>`).join("")}</div>
-   <button class="add" onclick="openNewPost('in')">＋ Ajouter une rentrée</button></div>
-  <div class="card"><h3>Charges fixes <span>${eur(m.outFix)}</span></h3>${cats.map(c=>`<div class="daygrp">${CAT_ICON[c]||"🧾"} ${esc(c)}</div>${outs.filter(p=>(p.cat||"Autres")===c).map(postRow).join("")}`).join("")}
-   <button class="add" onclick="openNewPost('out')">＋ Ajouter une charge</button></div>
-  <div class="card"><h3>Mensualités de crédits <span>${eur(m.mins)}</span></h3>${dmins.map(([d,v])=>`<button class="row ${isPaid(cur,"d:"+d.id)?"paidrow":""}" onclick="openDebt('${d.id}')">${chk("d:"+d.id)}<div class="dot">${d.mortgage?"🏡":"💳"}</div><div class="name"><div>${esc(d.name)}</div><small>${d.mortgage?(d.base?"Maison · reste "+eur(curBal(d),0):"Prêt maison"):"Reste "+eur(curBal(d))}</small></div><div class="val">${eur(v)}</div></button>`).join("")||'<p class="muted" style="margin:0">Aucune</p>'}</div>
-  <div class="card"><h3>Enveloppes du quotidien <span>${eur(m.envBudget)}</span></h3><button class="btn gold" style="width:100%;margin-bottom:6px" onclick="openDispatch()">🎯 Répartir l'argent du mois</button>${S.envelopes.map(e=>{const sp=envSpent(e,cur);return`<button class="row" onclick="openEnv('${e.id}')"><div class="dot">${e.icon||"✉️"}</div><div class="name"><div>${esc(e.name)}</div><small>${e.cumul?"Cagnotte : le reste s'accumule · dispo "+eur(envAvail(e,cur)):"Dépensé "+eur(sp)}</small></div><div class="val ${envBud(e,cur)?"":"empty"}">${envBud(e,cur)?eur(envBud(e,cur)):"À fixer"}${e.months&&e.months[cur]!=null?`<small class="muted" style="display:block;font-size:11px;font-weight:600">ce mois-ci</small>`:""}</div></button>`}).join("")}
-   <button class="add" onclick="openEnv()">＋ Ajouter une enveloppe</button></div>
-  <div class="card"><h3>Résumé du mois</h3>
-   ${[["Rentrées",m.in,"c-in"],["Charges fixes",-m.outFix],["Mensualités",-m.mins],["Dépenses encodées",-m.spent],["Épargne / remboursements en plus",-m.plan,"c-sav"]].map(x=>`<div class="pl" style="padding:5px 0;font-size:15px"><span>${x[0]}</span><b class="${x[2]||""}">${eur(x[1])}</b></div>`).join("")}
-   <div class="sum"><span>Reste</span><span class="${m.reste<0?"c-out":"c-in"}">${eur(m.reste)}</span></div></div>`}
-function plan(){
-  const s=stepNow(),sim=simulate(),sim2=simulate(100),ds=S.debts.filter(d=>!d.mortgage).sort((a,b)=>(curBal(a)||1e12)-(curBal(b)||1e12)),open=openDebts(),r=reserveAt(ymNow());
-  const total=allOpen().reduce((a,d)=>a+curBal(d),0);
-  return`<div class="top"><h1 class="ptitle" style="display:flex;align-items:center;gap:10px"><img src="icon.svg" alt="" width="34" height="34" style="border-radius:9px">Mon plan</h1><button class="ibtn" onclick="openSettings()">⚙️</button></div>
-  <div class="hero"><div class="lbl">${open.length?"Dettes restantes (hors maison)":"Dettes restantes"}</div><div class="big">${eur(total,0)}</div>
-   <div class="stats"><div class="stat"><small>Réserve</small><b>${eur(r,0)}</b></div><div class="stat"><small>Boule de neige</small><b>${eur(snowball(),0)}/m</b></div><div class="stat"><small>Liberté</small><b style="text-transform:capitalize">${sim.freedom?mName(sim.freedom,{month:"short",year:"numeric"}):open.length?"—":"✓"}</b></div></div></div>
-  ${sim.freedom&&sim2.freedom&&sim2.freedom<sim.freedom?`<div class="hint">💡 Avec <b>100 € de plus</b> par mois, tu serais libéré en <b>${mName(sim2.freedom)}</b> au lieu de ${mName(sim.freedom)}.</div>`:""}
-  <div class="card"><h3>Ce que je mets chaque mois</h3>
-   <div class="stepper"><div><b>Épargne automatique</b><br><small class="muted">Ex. : Plum, ordre permanent</small></div><div class="ctl"><button onclick="adj('planBase',-50)">−</button><b>${eur(S.settings.planBase)}</b><button onclick="adj('planBase',50)">+</button></div></div>
-   <div class="stepper"><div><b>En plus, si possible</b><br><small class="muted">Ce que tu ajoutes à la main</small></div><div class="ctl"><button onclick="adj('planExtra',-25)">−</button><b>${eur(S.settings.planExtra)}</b><button onclick="adj('planExtra',25)">+</button></div></div>
-   <p class="muted" style="font-size:13px;margin:8px 0 0">Ce montant va ${s===1?"dans ta réserve jusqu'à "+eur(S.settings.starter)+", puis automatiquement sur tes dettes":"sur ta dette cible"}. Les mensualités des dettes soldées s'ajoutent toutes seules à la boule de neige.</p></div>
-  <div class="card"><h3>Mes dettes · ordre boule de neige</h3>${ds.map((d,i)=>{const b=curBal(d),paid=Math.max(0,d.orig-b),pct=d.orig?paid/d.orig*100:100,isT=open[0]&&open[0].id===d.id;
-    return`<button class="debt" style="display:block;width:100%;text-align:left" onclick="openDebt('${d.id}')"><div class="t"><span style="font-size:20px">${b===0?"✅":isT?"🎯":"💳"}</span><span class="name">${esc(d.name)}</span>${b===0?'<span class="tag ok">Soldée</span>':d.lump?'<span class="tag grey">En une fois</span>':isT?'<span class="tag">Cible</span>':""}<span class="val">${eur(b,0)}</span></div>
-    <div class="prog ${b===0?"green":isT?"":"blue"}"><i style="width:${pct}%"></i></div><div class="pl"><span>${eur(d.min)}/mois${d.rate&&b>0?` · ${String(d.rate).replace(".",",")} % · intérêts ≈ ${eur(Math.round(b*d.rate/1200))}/mois`:""}</span><span>${b===0?"🎉 Bravo !":d.lump?esc(d.lumpNote||"Remboursement prévu en une fois"):sim.debts[d.id]?"Soldée vers "+mName(sim.debts[d.id],{month:"short",year:"numeric"}):""}</span></div></button>`}).join("")||'<p class="muted" style="margin:0">Aucune dette encodée.</p>'}
+  A.innerHTML=page==="home"?home():page==="steps"?steps():page==="debts"?debts():hist();checkWins()}
+function header(t){return`<div class="top"><h1 class="ptitle" style="display:flex;align-items:center;gap:10px"><img src="icon.svg" alt="" width="34" height="34" style="border-radius:9px">${t}</h1><button class="ibtn" onclick="openSettings()">⚙️</button></div>`}
+function bar(p,cls){return`<div class="prog ${cls||""}"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></div>`}
 
-   <button class="add" onclick="openDebt()">＋ Ajouter une dette</button></div>
-  ${houseCard(sim)}
-  <div class="card"><h3>Les 7 Baby Steps</h3><div class="tl">${STEPS.map(x=>`<div class="ts ${x.n<s?"done":x.n===s?"cur":"locked"}"><div class="n">${x.n<s?"✓":x.n}</div><div class="tx"><b>${x.t}</b><small>${x.d}</small></div></div>`).join("")}</div></div>
-  <p class="note">Les dates sont des estimations : elles se recalculent à chaque encodage.</p>`}
-function hist(){
-  const list=S.tx.filter(t=>mOf(t.date)===cur).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
-  let h=`<div class="top">${monthNav()}<button class="ibtn" onclick="openSettings()">⚙️</button></div>`;
-  if(!list.length)return h+`<div class="card"><p class="muted" style="margin:0">Aucun mouvement en ${mName(cur)}. Appuie sur ＋ pour encoder une dépense, une rentrée, une épargne…</p></div>`;
-  const days=[...new Set(list.map(t=>t.date))];
-  return h+`<div class="card" style="padding-top:4px">${days.map(d=>`<div class="daygrp">${dName(d)}</div>${list.filter(t=>t.date===d).map(txRow).join("")}`).join("")}</div>`}
+function stepHero(sim){const s=stepNow(),r=reserve(),st=+S.settings.starter;const info=STEPS[s-1];
+  let body="",btn="";
+  if(s===1){body=`<p>Il manque <b>${eur(st-r)}</b> pour ta réserve de ${eur(st)}.${sim.starter?" Atteinte vers <b>"+mName(sim.starter)+"</b>.":""}</p>${bar(r/st*100)}<div class="pl"><span><b>${eur(r)}</b> de côté</span><span>${eur(st)}</span></div>`;
+    btn=`<button class="btn gold" onclick="openQuick('save')">🐷 J'ai mis de côté</button>`}
+  else if(s===2){const d=targets()[0];if(d){const b=curBal(d),orig=d.orig||d.base,pct=orig?(orig-b)/orig*100:0,sb=plan()+paidMins();
+    body=`<p>Cible : <b>${esc(d.name)}</b>, encore <b>${eur(b)}</b>${d.rate?" à "+String(d.rate).replace(".",",")+" %":""}. Envoie <b>${eur(sb)}</b> par mois dessus, en plus de sa mensualité.${sim.debts[d.id]?" Soldée vers <b>"+mName(sim.debts[d.id])+"</b>.":""}</p>${bar(pct)}<div class="pl"><span><b>${eur(orig-b)}</b> remboursés</span><span>${eur(orig)}</span></div>`;
+    btn=`<button class="btn gold" onclick="openQuick('debt','${d.id}')">⚡ J'ai remboursé en plus</button>`}
+    else{const l=openConsumer()[0];body=`<p>Il ne reste que <b>${esc(l.name)}</b> (${eur(curBal(l))}), prévue ${esc(l.lumpNote||"en une fois")}.</p>`;btn=`<button class="btn gold" onclick="openQuick('debt','${l.id}')">⚡ Encoder le remboursement</button>`}}
+  else if(s===3){const t=reserveTarget();body=`<p>Plus de dettes à part la maison 🎉 Remplis ta réserve jusqu'à <b>${eur(t)}</b> (${S.settings.reserveMonths} mois de dépenses).${sim.reserve?" Prévu vers <b>"+mName(sim.reserve)+"</b>.":""}</p>${bar(r/t*100,"blue")}<div class="pl"><span><b>${eur(r)}</b></span><span>${eur(t)}</span></div>`;
+    btn=`<button class="btn gold" onclick="openQuick('save')">🐷 J'ai mis de côté</button>`}
+  else if(s===6){const hs=houses().filter(d=>d.base>0),tot=hs.reduce((a,d)=>a+curBal(d),0),orig=hs.reduce((a,d)=>a+(d.orig||d.base),0);
+    body=`<p>Étapes 4 à 6 en même temps : pension, études des enfants et maison. Encore <b>${eur(tot,0)}</b> sur la maison.</p>${bar((orig-tot)/orig*100,"blue")}`;
+    btn=`<button class="btn gold" onclick="openQuick('debt','${hs.sort((a,b)=>(+b.rate||0)-(+a.rate||0))[0].id}')">⚡ J'ai remboursé en plus</button>`}
+  else body=`<p>Plus aucune dette, maison comprise. Place à la générosité 🌱</p>`;
+  return`<div class="hero"><div class="lbl">Étape ${s} sur 7 ${info.i}</div><div class="big" style="font-size:28px;letter-spacing:-.5px">${info.t}</div>
+   <div class="herobody">${body}</div>${btn?`<div class="action">${btn}</div>`:""}</div>`}
+function goalCard(sim){const g=goalMonth(),f=sim.free;if(!f)return"";const diff=mDiff(f,g);
+  return`<div class="card"><h3>🎯 Mon objectif <a onclick="openSettings()">Modifier</a></h3>
+   <div style="font-size:15px">Libre de toute dette, maison comprise, à <b>${S.settings.goalAge} ans</b> (${mName(g)})</div>
+   <div class="free" style="background:${diff>=0?"var(--in-soft)":"var(--out-soft)"}"><div class="ic">${diff>=0?"🗽":"⏳"}</div><div><small>Au rythme actuel : ${mName(f)} (${ageAt(f)} ans)</small>
+   <b style="color:${diff>=0?"var(--in)":"var(--out)"}">${diff===0?"Pile à l'heure":diff>0?plural(diff,"mois")+" d'avance":plural(-diff,"mois")+" de retard"}</b></div></div>
+   <div class="pl" style="margin-top:10px"><span>Plus de crédits (hors maison)</span><b>${mName(sim.consumer)}</b></div></div>`}
+function monthCard(){const m=ymNow(),done=monthDone(m),goal=plan(),s=stepNow();if(!goal)return"";
+  const where=s===1||s===3?"dans ta réserve":s===2?"sur ta dette cible":"sur la maison";
+  return`<div class="card"><h3>Mon plan de ${mName(m).split(" ")[0]} <span>${eur(done)} / ${eur(goal)}</span></h3>${bar(done/goal*100,"green")}
+   <p class="muted" style="margin:6px 0 0;font-size:14px">${done>=goal?"✅ Plan du mois tenu, bravo !":"Encore <b>"+eur(goal-done)+"</b> à mettre "+where+" ce mois-ci."}</p></div>`}
+function statsCard(sim){const cs=consumer(),paid=cs.reduce((a,d)=>a+Math.max(0,(d.orig||d.base)-curBal(d)),0),open=cs.reduce((a,d)=>a+curBal(d),0);
+  const base=simulate({minsOnly:true}),saved=Math.max(0,base.interest-sim.interest);
+  return`<div class="card"><h3>Mes chiffres</h3><div class="grid2">
+   <div><small>Dettes (hors maison)</small><b>${eur(open,0)}</b></div><div><small>Déjà remboursé</small><b class="c-in">${eur(paid,0)}</b></div>
+   <div><small>Ma réserve</small><b class="c-sav">${eur(reserve(),0)}</b></div><div><small>Mois sans retrait</small><b>${streak()} 🔥</b></div></div>
+   ${saved>0?`<div class="hint" style="margin-top:12px">💰 Grâce à ton plan, tu économises environ <b>${eur(saved,0)}</b> d'intérêts par rapport aux seules mensualités.</div>`:""}</div>`}
+function tipCard(){const s=stepNow(),t=TIPS[s]||TIPS[s>=4?4:1];if(!t)return"";const tip=t[new Date().getDate()%t.length];
+  return`<div class="card" style="background:var(--gold-soft)"><h3 style="color:#9a6400">💡 Conseil de l'étape</h3><p style="margin:0;font-size:15px">${tip}</p></div>`}
+function home(){const sim=simulate();return header("Mes Baby Steps")+stepHero(sim)+monthCard()+goalCard(sim)+statsCard(sim)+tipCard()}
 
+function steps(){const s=stepNow(),sim=simulate(),r=reserve();
+  const det={1:()=>`${bar(r/S.settings.starter*100)}<div class="pl"><span>${eur(Math.min(r,S.settings.starter))} / ${eur(S.settings.starter)}</span><span>${sim.starter?mName(sim.starter,1):""}</span></div>`,
+   2:()=>{const cs=consumer(),o=cs.reduce((a,d)=>a+(d.orig||d.base),0),b=cs.reduce((a,d)=>a+curBal(d),0);return`${bar(o?(o-b)/o*100:0)}<div class="pl"><span>${eur(o-b,0)} / ${eur(o,0)}</span><span>${mName(sim.consumer,1)}</span></div>`},
+   3:()=>`${bar(r/reserveTarget()*100,"blue")}<div class="pl"><span>${eur(r,0)} / ${eur(reserveTarget(),0)}</span><span>${sim.reserve?mName(sim.reserve,1):""}</span></div>`,
+   4:()=>`<small class="muted">${S.settings.step45?eur(S.settings.step45)+"/mois prévus pour la pension et les études à partir de l'étape 6.":"Réglable dans ⚙️ (pension et études)."}</small>`,
+   5:()=>`<small class="muted">Avance en même temps que l'étape 4.</small>`,
+   6:()=>{const hs=houses().filter(d=>d.base>0);if(!hs.length)return"";const o=hs.reduce((a,d)=>a+(d.orig||d.base),0),b=hs.reduce((a,d)=>a+curBal(d),0);return`${bar((o-b)/o*100,"blue")}<div class="pl"><span>${eur(b,0)} restants</span><span>${sim.house?mName(sim.house,1):""}</span></div>`},
+   7:()=>sim.free?`<small class="muted">Vers ${mName(sim.free)}, à ${ageAt(sim.free)} ans.</small>`:""};
+  const cls=n=>s===7?"done":s===6?(n<=3?"done":n<=6?"cur":"locked"):n<s?"done":n===s?"cur":"locked";
+  return header("Les 7 étapes")+`<div class="card"><div class="tl">${STEPS.map(x=>`<div class="ts ${cls(x.n)}"><div class="n">${cls(x.n)==="done"?"✓":x.n}</div><div class="tx" style="flex:1;min-width:0"><b>${x.i} ${x.t}</b><small>${x.d}</small>${det[x.n]?`<div style="margin-top:4px">${det[x.n]()}</div>`:""}</div></div>`).join("")}</div></div>
+  <div class="card"><h3>Mon calendrier</h3>${[["🛟 Réserve de 1 000 €",sim.starter],...sortDebts(consumer().filter(d=>!d.lump)).map(d=>["⚡ "+d.name+" soldée",curBal(d)===0?"done":sim.debts[d.id]]),["🗽 Plus de crédits",sim.consumer],["🛡️ Réserve complète",sim.reserve],["🔑 Maison payée",sim.house]].filter(x=>x[1]).map(x=>`<div class="pl" style="padding:7px 0;font-size:15px;border-bottom:1px solid var(--line)"><span>${esc(x[0])}</span><b>${x[1]==="done"?"✅":mName(x[1],1)+" · "+ageAt(x[1])+" ans"}</b></div>`).join("")}
+  <p class="note">Les dates se recalculent à chaque encodage.</p></div>`}
 
-function askSwitch(p){return p.type==="in"?`<div class="switch"><div><b>Montant variable chaque mois</b><small>L'app te rappelle de l'encoder (ex. : salaire)</small></div><button class="tog ${p.ask?"on":""}" id="pk" onclick="this.classList.toggle('on');$('pfw').style.display=this.classList.contains('on')?'none':''"></button></div>`:""}
-function askCard(){if(cur<ymNow())return"";const ps=S.posts.filter(p=>p.ask&&active(p,cur)&&!setIn(cur,p));if(!ps.length)return"";
-  return`<div class="card" style="background:var(--in-soft)"><h3 style="color:#0d5c37">💶 À encoder ce mois-ci</h3>${ps.map(p=>`<button class="row" onclick="openPost('${p.id}')"><div class="dot" style="--soft:#fff">💶</div><div class="name"><div>${esc(p.name)}</div><small>Touche pour indiquer le montant de ${mName(cur,{month:"long"})}</small></div><div class="val c-in">＋</div></button>`).join("")}</div>`}
+function debtRow(d,i,sim,isT){const b=curBal(d),orig=d.orig||d.base,pct=orig?(orig-b)/orig*100:100;
+  return`<button class="debt" style="display:block;width:100%;text-align:left" onclick="openDebt('${d.id}')"><div class="t"><span style="font-size:20px">${b===0?"✅":d.mortgage?"🏡":isT?"🎯":"💳"}</span><span class="name">${esc(d.name)}</span>${b===0?'<span class="tag ok">Soldée</span>':d.lump?'<span class="tag grey">En une fois</span>':isT?'<span class="tag">Cible</span>':""}<span class="val">${eur(b,0)}</span></div>
+   ${bar(pct,b===0?"green":isT?"":"blue")}<div class="pl"><span>${eur(d.min)}/mois${d.rate?" · "+String(d.rate).replace(".",",")+" %":""}${d.rate&&b>0?" · intérêts ≈ "+eur(Math.round(b*d.rate/1200))+"/mois":""}</span><span>${b===0?"🎉":d.lump?esc(d.lumpNote||""):sim.debts[d.id]?mName(sim.debts[d.id],1):""}</span></div></button>`}
+function debts(){const sim=simulate(),t=targets(),list=sortDebts(consumer().filter(d=>!d.lump).slice()),lumps=consumer().filter(d=>d.lump),hs=houses();
+  const tot=consumer().reduce((a,d)=>a+curBal(d),0);
+  return header("Mes dettes")+`<div class="hero"><div class="lbl">Dettes hors maison</div><div class="big">${eur(tot,0)}</div>
+   <div class="stats"><div class="stat"><small>Boule de neige</small><b>${eur(plan()+paidMins(),0)}/m</b></div><div class="stat"><small>Sans crédits</small><b style="text-transform:capitalize">${mName(sim.consumer,1)}</b></div><div class="stat"><small>Maison payée</small><b style="text-transform:capitalize">${mName(sim.house,1)}</b></div></div></div>
+  <div class="card"><h3>Ordre de remboursement</h3><div class="seg" style="margin:0"><button class="${S.settings.order!=="rate"?"on":""}" onclick="setOrder('snowball')">❄️ Plus petite d'abord</button><button class="${S.settings.order==="rate"?"on":""}" onclick="setOrder('rate')">📉 Plus chère d'abord</button></div>
+   <p class="muted" style="font-size:13px;margin:8px 0 0">${S.settings.order==="rate"?"Moins d'intérêts payés au total, mais la première victoire arrive plus tard.":"Méthode Ramsey : des victoires rapides pour rester motivé."}</p></div>
+  <div class="card"><h3>Boule de neige</h3>${list.map((d,i)=>debtRow(d,i,sim,t[0]&&t[0].id===d.id)).join("")||'<p class="muted" style="margin:0">Aucune dette encodée.</p>'}
+   ${lumps.map(d=>debtRow(d,0,sim,false)).join("")}<button class="add" onclick="openDebt()">＋ Ajouter une dette</button></div>
+  ${hs.length?`<div class="card"><h3>🏡 Ma maison · étape 6</h3>${hs.map(d=>debtRow(d,0,sim,false)).join("")}
+   <div class="free"><div class="ic">🔑</div><div><small>Maison payée (tout l'argent libéré va dessus après la réserve)</small><b>${mName(sim.house)}${sim.house?" · "+ageAt(sim.house)+" ans":""}</b></div></div></div>`:""}`}
 
-let showPaid=false;
-function isPaid(m,id){return!!(S.paid&&S.paid[m]&&S.paid[m][id])}
-function chk(id){return`<span class="chk ${isPaid(cur,id)?"on":""}" role="checkbox" aria-checked="${isPaid(cur,id)}" onclick="event.stopPropagation();togglePaid('${id}')">${isPaid(cur,id)?"✓":""}</span>`}
-function togglePaid(id){S.paid=S.paid||{};S.paid[cur]=S.paid[cur]||{};if(S.paid[cur][id])delete S.paid[cur][id];else S.paid[cur][id]=true;save();render();
-  const it=payItems(cur);if(it.length&&it.every(x=>isPaid(cur,x.id))&&S.paid[cur][id])toast("🎉 Tout est payé pour "+mName(cur,{month:"long"})+" !");else if(S.paid[cur][id])toast("✓ Payé")}
-function payItems(m){const a=[];S.posts.filter(p=>p.type==="out"&&active(p,m)).forEach(p=>{const v=val(m,p);if(v>0)a.push({id:p.id,name:p.name,v,icon:CAT_ICON[p.cat]||"🧾",open:`openPost('${p.id}')`})});
-  S.debts.forEach(d=>{const v=minDue(d,m);if(v>0)a.push({id:"d:"+d.id,name:d.name,v,icon:d.mortgage?"🏡":"💳",open:`openDebt('${d.id}')`})});return a}
-function payCard(){const it=payItems(cur);if(!it.length)return"";const paid=it.filter(x=>isPaid(cur,x.id)),todo=it.filter(x=>!isPaid(cur,x.id));
-  const tot=it.reduce((a,x)=>a+x.v,0),pt=paid.reduce((a,x)=>a+x.v,0);
-  const row=x=>`<button class="row ${isPaid(cur,x.id)?"paidrow":""}" onclick="${x.open}">${chk(x.id)}<div class="name"><div>${x.icon} ${esc(x.name)}</div></div><div class="val">${eur(x.v)}</div></button>`;
-  return`<div class="card"><h3>À payer ce mois-ci <span>${paid.length}/${it.length}</span></h3>
-   <div class="prog green" style="margin-top:0"><i style="width:${tot?pt/tot*100:0}%"></i></div>
-   <div class="pl" style="margin-bottom:6px"><span><b>${eur(pt)}</b> payés</span><span>reste ${eur(tot-pt)}</span></div>
-   ${todo.length?todo.map(row).join(""):`<p style="margin:8px 0 0;font-weight:700;color:var(--in)">🎉 Tout est payé ce mois-ci !</p>`}
-   ${paid.length?`<button class="add" style="border:0;margin-top:4px;padding:8px" onclick="showPaid=!showPaid;render()">${showPaid?"▾ Masquer":"▸ Voir"} les ${paid.length} paiements faits</button>${showPaid?paid.map(row).join(""):""}`:""}</div>`}
+function hist(){const list=S.tx.filter(t=>mOf(t.date)===histM).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+  const s=txSum(t=>t.kind==="save"&&mOf(t.date)===histM),d=txSum(t=>t.kind==="debt"&&mOf(t.date)===histM),w=txSum(t=>t.kind==="withdraw"&&mOf(t.date)===histM);
+  return header("Journal")+`<div class="month" style="justify-content:center;margin-bottom:6px"><button class="ibtn" onclick="hGo(-1)">‹</button><h1>${mName(histM)}</h1><button class="ibtn" onclick="hGo(1)">›</button></div>
+  <div class="card"><div class="grid2"><div><small>Épargné</small><b class="c-sav">${eur(s)}</b></div><div><small>Remboursé en plus</small><b class="c-in">${eur(d)}</b></div>${w?`<div><small>Retiré</small><b class="c-out">${eur(w)}</b></div>`:""}</div></div>
+  <div class="card">${list.length?list.map(txRow).join(""):`<p class="muted" style="margin:0">Rien ce mois-ci. Appuie sur ＋ pour encoder une épargne ou un remboursement.</p>`}</div>`}
+function txRow(t){const k=KIND[t.kind],d=S.debts.find(x=>x.id===t.debt);
+  return`<button class="row" onclick="openTx('${t.id}')"><div class="dot">${k.i}</div><div class="name"><div>${esc(t.note||(t.kind==="debt"?(d?d.name:"Remboursement"):k.t))}</div><small>${t.kind==="debt"&&t.note&&d?esc(d.name)+" · ":""}${k.t} · ${dName(t.date)}</small></div><div class="val ${k.c}">${k.s}${eur(t.amount)}</div></button>`}
 
-function incomeSources(){const base=(S.settings.sources||["Jims","Flexi Update-Pro","Vinted","La cuisine de Dani"]);
-  const recent=[...new Set(S.tx.filter(t=>t.kind==="in"&&t.note).sort((a,b)=>b.date.localeCompare(a.date)).map(t=>t.note))];
-  return[...new Set([...base,...recent])].slice(0,8)}
-function incomeBreakdown(m){const t=S.tx.filter(x=>x.kind==="in"&&mOf(x.date)===m);if(!t.length)return"";
-  const g={};t.forEach(x=>{const k=x.note||"Autres rentrées";g[k]=g[k]||{s:0,n:0};g[k].s+=x.amount;g[k].n++});
-  return Object.entries(g).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>`<button class="row" onclick="nav('hist')"><div class="dot">➕</div><div class="name"><div>${esc(k)}</div><small>${v.n} versement${v.n>1?"s":""} ce mois-ci · voir l'historique</small></div><div class="val c-in">${eur(v.s)}</div></button>`).join("")}
-
-function mDiff(a,b){const[ay,am]=a.split("-").map(Number),[by,bm]=b.split("-").map(Number);return(by*12+bm)-(ay*12+am)}
-function step(p){return p.freq==="q"?3:p.freq==="y"?12:1}
-function due(p,m){const st=step(p);if(st===1)return true;const d=mDiff(p.freqStart||p.from||S.start,m);return((d%st)+st)%st===0}
-function nextDue(p,m){let k=m;for(let i=0;i<13;i++){if(due(p,k))return k;k=addM(k,1)}return m}
-function freqLabel(p,car){const st=step(p);if(st===1)return car?"Fixe · reporté du mois passé":"Fixe, chaque mois";
-  const w=st===3?"Tous les 3 mois":"Une fois par an";return due(p,cur)?w+" · à payer ce mois-ci":w+" · prochain : "+mName(nextDue(p,addM(cur,1)),{month:"long",year:"numeric"})}
-function freqField(p){const f=p.freq||"m";return`<label class="field"><span>Fréquence (si montant fixe)</span><select id="pq">
-  <option value="m" ${f==="m"?"selected":""}>Chaque mois</option><option value="q" ${f==="q"?"selected":""}>Tous les 3 mois (trimestre)</option><option value="y" ${f==="y"?"selected":""}>Une fois par an</option></select>
-  <small class="muted" style="display:block;margin-top:5px">Pour un trimestre ou une année, ouvre ce poste au mois où le paiement tombe (ici : ${mName(cur,{month:"long"})}).</small></label>`}
-function readFreq(p){const q=$("pq");if(!q)return;const f=q.value;if(!p.fixed||f==="m"){delete p.freq;delete p.freqStart;return}
-  if(p.freq!==f||!p.freqStart)p.freqStart=cur;p.freq=f}
-
-function untilField(p){return`<label class="field"><span>Dernier paiement (facultatif)</span><input id="pu" type="month" value="${p.until||""}" min="${p.from||S.start}">
-  <small class="muted" style="display:block;margin-top:5px">Ex. : fin d'un abonnement ou d'un paiement en plusieurs fois. Après ce mois, la charge disparaît toute seule.</small></label>`}
-function readUntil(p){const u=$("pu");if(!u)return;if(u.value&&u.value>=(p.from||S.start))p.until=u.value;else delete p.until}
-
-async function forceUpdate(){toast("🔄 Mise à jour…");try{if("serviceWorker" in navigator){const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()))}
-  if(window.caches){const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}}catch(e){}location.replace(location.pathname+"?u="+Date.now())}
-
-let disp={};
-function dispBase(m){const r=month(m);return r.in-r.outFix-r.mins-(+S.settings.planBase||0)-(+S.settings.planExtra||0)}
-function openDispatch(){const m=cur,envs=S.envelopes.filter(e=>(e.from||S.start)<=m);disp={};envs.forEach(e=>disp[e.id]=envBud(e,m));disp.__debt=extraPlan(m);drawDispatch()}
-function drawDispatch(){const m=cur,base=dispBase(m),envs=S.envelopes.filter(e=>(e.from||S.start)<=m);
-  const used=Object.values(disp).reduce((a,v)=>a+(+v||0),0),left=Math.round((base-used)*100)/100;
-  const row=(id,icon,name,sub)=>`<div class="stepper"><div style="min-width:0"><b>${icon} ${esc(name)}</b>${sub?`<br><small class="muted">${sub}</small>`:""}</div>
-    <div class="ctl"><button onclick="dAdj('${id}',-10)">−</button><input inputmode="decimal" value="${disp[id]?String(disp[id]).replace(".",","):""}" placeholder="0" onchange="dSet('${id}',this.value)" style="width:80px;text-align:center;font-weight:800;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:8px 4px;font-family:inherit"><button onclick="dAdj('${id}',10)">+</button></div></div>`;
-  const tgt=openDebts()[0];
-  openSheet(`<h2>Répartir l'argent de ${mName(m,{month:"long"})}</h2>
-   <div class="sub">Après tes charges fixes, tes mensualités et ton plan de ${eur((+S.settings.planBase||0)+(+S.settings.planExtra||0))}, il te reste <b>${eur(base)}</b> à donner une mission.</div>
-   <div class="free" style="margin:0 0 10px;background:${left<-0.009?"var(--out-soft)":left>0.009?"var(--gold-soft)":"var(--in-soft)"}"><div class="ic">${left<-0.009?"⚠️":left>0.009?"💰":"✅"}</div><div><small>${left<-0.009?"Tu as réparti plus que ce que tu as":left>0.009?"Encore à répartir":"Chaque euro a une mission"}</small><b style="color:var(--ink)">${eur(Math.abs(left))}</b></div></div>
-   <div class="chips"><button class="chip" onclick="dAuto()">⚖️ Répartir automatiquement</button><button class="chip" onclick="dDefault()">↺ Budgets habituels</button>${left>0.009?`<button class="chip" onclick="dRest('__debt')">⚡ Le reste sur ma dette</button>`:""}</div>
-   ${envs.map(e=>row(e.id,e.icon||"✉️",e.name,e.cumul?"Cagnotte":"Habituel : "+eur(+e.budget||0))).join("")}
-   ${tgt?row("__debt","⚡","En plus sur "+tgt.name,"Ramsey : le surplus accélère la boule de neige"):""}
-   <div class="btns" style="margin-top:12px"><button class="btn" onclick="saveDispatch()">Valider la répartition</button></div>
-   <p class="note">La répartition vaut pour ${mName(m,{month:"long",year:"numeric"})} seulement. Les mois suivants reprennent tes budgets habituels.</p>`)}
-function dSet(id,v){disp[id]=Math.max(0,num(v));drawDispatch()}
-function dAdj(id,d){disp[id]=Math.max(0,(+disp[id]||0)+d);drawDispatch()}
-function dDefault(){S.envelopes.forEach(e=>{if(e.id in disp)disp[e.id]=+e.budget||0});disp.__debt=0;drawDispatch()}
-function dRest(id){const base=dispBase(cur),used=Object.entries(disp).filter(([k])=>k!==id).reduce((a,[,v])=>a+(+v||0),0);disp[id]=Math.max(0,Math.round((base-used)*100)/100);drawDispatch()}
-function dAuto(){const base=Math.max(0,dispBase(cur)),ids=Object.keys(disp).filter(k=>k!=="__debt"),w=ids.map(k=>+((S.envelopes.find(e=>e.id===k)||{}).budget)||0),tw=w.reduce((a,b)=>a+b,0);
-  if(!tw){toast("Fixe d'abord un budget habituel pour tes enveloppes");return}
-  let sum=0;if(base>=tw){ids.forEach((k,i)=>{disp[k]=w[i];sum+=w[i]})}else{ids.forEach((k,i)=>{disp[k]=Math.floor(base*w[i]/tw);sum+=disp[k]})}disp.__debt=Math.round((base-sum)*100)/100;if(!openDebts().length){disp[ids[0]]+=disp.__debt;disp.__debt=0}drawDispatch()}
-function saveDispatch(){const m=cur;S.envelopes.forEach(e=>{if(e.id in disp){e.months=e.months||{};if((+disp[e.id]||0)===(+e.budget||0))delete e.months[m];else e.months[m]=+disp[e.id]||0}});
-  S.extraPlan=S.extraPlan||{};if(disp.__debt)S.extraPlan[m]=+disp.__debt;else delete S.extraPlan[m];save();closeSheet();render();toast("✓ Répartition enregistrée")}
-
-function houseEnd(extra,from){const hs=S.debts.filter(d=>d.mortgage&&d.base>0).map(d=>({b:curBal(d),min:d.min,r:(+d.rate||0)/1200}));if(!hs.length)return null;
-  let m=ymNow(),int=0;for(let i=0;i<720;i++){if(hs.every(h=>h.b<=0))return{end:m,int:Math.round(int)};m=addM(m,1);
-    let pool=(extra&&m>=from)?extra:0;hs.forEach(h=>{if(h.b>0){const it=h.b*h.r;int+=it;h.b+=it;const p=Math.min(h.b,h.min);h.b-=p;pool+=h.min-p}else pool+=h.min});
-    hs.filter(h=>h.b>0).sort((a,b)=>b.r-a.r||a.b-b.b).forEach(h=>{if(pool>0){const p=Math.min(h.b,pool);h.b-=p;pool-=p}})}return null}
-function houseCard(sim){const hs=S.debts.filter(d=>d.mortgage);if(!hs.length)return"";const withBal=hs.filter(d=>d.base>0);
-  const tot=withBal.reduce((a,d)=>a+curBal(d),0),orig=withBal.reduce((a,d)=>a+(d.orig||d.base),0);
-  const from=sim&&sim.freedom?addM(sim.freedom,12):addM(ymNow(),12),base=houseEnd(0),fast=houseEnd(+S.settings.houseExtra||500,from);
-  return`<div class="card"><h3>🏡 Ma maison · étape 6</h3>
-   ${withBal.length?`<div class="pl" style="font-size:15px"><span>Reste à rembourser</span><b>${eur(tot,0)}</b></div><div class="prog blue"><i style="width:${orig?Math.max(1,(orig-tot)/orig*100):0}%"></i></div>`:""}
-   ${hs.map(d=>`<button class="debt" style="display:block;width:100%;text-align:left" onclick="openDebt('${d.id}')"><div class="t"><span style="font-size:20px">🏡</span><span class="name">${esc(d.name)}</span><span class="val">${d.base?eur(curBal(d),0):eur(d.min)+"/m"}</span></div>
-     <div class="pl"><span>${eur(d.min)}/mois${d.base?` · ${String(d.rate||0).replace(".",",")} %${d.rate&&curBal(d)>0?` · intérêts ≈ ${eur(Math.round(curBal(d)*d.rate/1200))}/mois`:""}`:""}</span></div></button>`).join("")}
-   ${base?`<div class="free"><div class="ic">🔑</div><div><small>Maison payée avec les mensualités seules</small><b>${mName(base.end)}</b></div></div>`:""}
-   ${fast?`<div class="stepper" style="margin-top:6px"><div><b>Étape 6 : en plus chaque mois</b><br><small class="muted">À partir de ${mName(from,{month:"short",year:"numeric"})}, après tes dettes et ta réserve</small></div><div class="ctl"><button onclick="adj('houseExtra',-100)">−</button><b>${eur(+S.settings.houseExtra||500)}</b><button onclick="adj('houseExtra',100)">+</button></div></div>
-   <div class="free" style="background:var(--in-soft)"><div class="ic">🎯</div><div><small>Maison payée avec l'étape 6${base&&fast.int<base.int?" · "+eur(base.int-fast.int,0)+" d'intérêts économisés":""}</small><b style="color:var(--in)">${mName(fast.end)}</b></div></div>`:""}</div>`}
 /* ================= ACTIONS ================= */
-function nav(p){page=p;if(p==="plan")cur=ymNow();render();scrollTo({top:0})}
+function nav(p){page=p;render();scrollTo({top:0})}
 document.querySelectorAll(".nav [data-p]").forEach(b=>b.onclick=()=>nav(b.dataset.p));
-function go(n){const x=addM(cur,n);if(x<S.start)return;cur=x;render()}
-function adj(k,d){S.settings[k]=Math.max(0,(+S.settings[k]||0)+d);save();render()}
-function startEmpty(){S=DEFAULT();save();cur=ymNow();render()}
-function pickFile(){document.getElementById("file").click()}
-document.getElementById("file").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
- rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d.posts||!d.debts)throw 0;if(S&&!confirm("Remplacer les données actuelles par ce fichier ?"))return;S=d;save();closeSheet();cur=ymNow();page="home";render();toast("✅ Budget importé")}catch(x){toast("❌ Fichier non reconnu")}};rd.readAsText(f);e.target.value=""});
-const sheet=document.getElementById("sheet"),scrim=document.getElementById("scrim");
+function hGo(n){histM=addM(histM,n);render()}
+function setOrder(o){S.settings.order=o;save();render()}
+function startEmpty(){S=migrate({settings:{},debts:[],tx:[],done:[],migs:["rate-rec2","rate-cofidis","rate-rec1","pietra-lump","plan200","maison-split","cofidis-220","babysteps-v20"]});save();render()}
+function pickFile(){$("file").click()}
+$("file").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+ rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d.debts)throw 0;if(S&&!confirm("Remplacer les données actuelles par ce fichier ?"))return;S=migrate(d);save();closeSheet();page="home";render();toast("✅ Fichier importé")}catch(x){toast("❌ Fichier non reconnu")}};rd.readAsText(f);e.target.value=""});
+const sheet=$("sheet"),scrim=$("scrim");
 function openSheet(h){sheet.innerHTML='<div class="grab"></div>'+h;scrim.classList.add("on");sheet.classList.add("on");setTimeout(()=>{const i=sheet.querySelector("[autofocus]");if(i){i.focus();i.select&&i.select()}},320)}
 function closeSheet(){scrim.classList.remove("on");sheet.classList.remove("on")}
 scrim.onclick=closeSheet;
-const $=id=>document.getElementById(id);
-function tog(id){return $(id)&&$(id).classList.contains("on")}
 
-/* --- saisie rapide --- */
-function openQuick(kind,debt,env){quick={kind:kind||"out",debt:debt||(openDebts()[0]||{}).id,env:env||(S.envelopes[0]||{}).id,date:today(),id:null,amount:"",note:""};
-  if(kind==="save"&&S.settings.planBase)quick.amount=String(S.settings.planBase);drawQuick()}
+/* encodage */
+function defaultKind(){const s=stepNow();return s===1||s===3?"save":"debt"}
+function defaultDebt(){const s=stepNow();if(s===6)return(houses().filter(d=>d.base>0).sort((a,b)=>(+b.rate||0)-(+a.rate||0))[0]||{}).id;return(targets()[0]||openConsumer()[0]||{}).id}
+function openQuick(kind,debt){quick={kind:kind||defaultKind(),debt:debt||defaultDebt(),date:today(),amount:"",note:""};if(quick.kind!=="withdraw"&&plan())quick.amount=String(plan()-Math.min(plan(),monthDone(ymNow()))||plan());drawQuick()}
 function openTx(id){const t=S.tx.find(x=>x.id===id);quick={...t,amount:String(t.amount).replace(".",",")};drawQuick()}
-function drawQuick(){const q=quick;
-  const kinds=[["out","💸 Dépense"],["in","💶 Rentrée"],["save","🐷 Épargne"],["debt","⚡ Dette"],["withdraw","↩️ Retrait"]];
-  openSheet(`<h2>${q.id?"Modifier":"Encoder"}</h2><div class="seg">${kinds.map(([k,l])=>`<button class="${q.kind===k?"on":""}" onclick="qSet('kind','${k}')">${l}</button>`).join("")}</div>
+function drawQuick(){const q=quick;const ds=S.debts.filter(d=>curBal(d)>0||d.id===q.debt);
+  openSheet(`<h2>${q.id?"Modifier":"Encoder"}</h2><div class="seg">${[["save","🐷 Épargne"],["debt","⚡ Remboursement"],["withdraw","↩️ Retrait"]].map(([k,l])=>`<button class="${q.kind===k?"on":""}" onclick="qSet('kind','${k}')">${l}</button>`).join("")}</div>
    <div class="amount"><input id="qa" inputmode="decimal" placeholder="0" value="${esc(q.amount)}" autofocus><em>€</em></div>
-   ${q.kind==="out"?`<div class="chips">${S.envelopes.map(e=>`<button class="chip ${q.env===e.id?"on":""}" onclick="qSet('env','${e.id}')">${e.icon||"✉️"} ${esc(e.name)}</button>`).join("")}<button class="chip ${!q.env?"on":""}" onclick="qSet('env','')">🧾 Hors enveloppe</button></div>`:""}
-   ${q.kind==="debt"?`<div class="chips">${S.debts.filter(d=>!d.mortgage&&(curBal(d)>0||d.id===q.debt)).map(d=>`<button class="chip ${q.debt===d.id?"on":""}" onclick="qSet('debt','${d.id}')">💳 ${esc(d.name)}</button>`).join("")||'<span class="muted">Aucune dette en cours</span>'}</div><p class="muted" style="font-size:13px;margin:-4px 0 12px">Montant remboursé <b>en plus</b> de la mensualité normale (déjà comptée).</p>`:""}
-   ${q.kind==="in"?`<div class="chips">${incomeSources().map(n=>`<button class="chip ${q.note===n?"on":""}" onclick="qSet('note',this.dataset.n)" data-n="${esc(n)}">💶 ${esc(n)}</button>`).join("")}</div><p class="muted" style="font-size:13px;margin:-4px 0 12px">Pour les revenus irréguliers : flexi-job à la semaine, ventes, commandes… Encode-les le jour où tu les reçois.</p>`:""}
-   ${q.kind==="save"?`<p class="muted" style="font-size:13px;margin:-4px 0 12px">Argent mis dans ta réserve (Plum, compte épargne…).</p>`:""}
-   ${q.kind==="withdraw"?`<p class="muted" style="font-size:13px;margin:-4px 0 12px">Argent repris de ta réserve. L'app ajustera ton étape si besoin.</p>`:""}
-   <div class="two"><label class="field"><span>Note</span><input id="qn" value="${esc(q.note)}" placeholder="${q.kind==="out"?"Ex. : Colruyt":q.kind==="in"?"Ex. : Commande cuisine":"Facultatif"}"></label>
-   <label class="field"><span>Date</span><input id="qd" type="date" value="${q.date}"></label></div>
+   ${q.kind==="debt"?`<div class="chips">${ds.map(d=>`<button class="chip ${q.debt===d.id?"on":""}" onclick="qSet('debt','${d.id}')">${d.mortgage?"🏡":"💳"} ${esc(d.name)}</button>`).join("")}</div><p class="muted" style="font-size:13px;margin:-4px 0 12px">Montant envoyé <b>en plus</b> de la mensualité normale (elle est déjà comptée automatiquement).</p>`:""}
+   ${q.kind==="save"?`<p class="muted" style="font-size:13px;margin:-4px 0 12px">Argent mis sur ta réserve (MeDirect).</p>`:""}
+   ${q.kind==="withdraw"?`<p class="muted" style="font-size:13px;margin:-4px 0 12px">Argent repris de ta réserve. Si elle repasse sous ${eur(S.settings.starter)}, l'app te ramène à l'étape 1.</p>`:""}
+   <div class="two"><label class="field"><span>Note</span><input id="qn" value="${esc(q.note)}" placeholder="Facultatif"></label><label class="field"><span>Date</span><input id="qd" type="date" value="${q.date}"></label></div>
    <div class="btns"><button class="btn" onclick="saveQuick()">${q.id?"Enregistrer":"Ajouter"}</button>${q.id?`<button class="btn danger" onclick="delTx()">Supprimer</button>`:""}</div>`)}
 function qKeep(){quick.amount=$("qa").value;quick.note=$("qn").value;quick.date=$("qd").value||today()}
-function qSet(k,v){qKeep();quick[k]=v;drawQuick()}
-function saveQuick(){qKeep();const a=num(quick.amount);if(a<=0){toast("Indique un montant 🙂");return}
-  if(quick.kind==="debt"&&!quick.debt){toast("Choisis une dette");return}
-  const t={id:quick.id||uid(),ts:quick.ts||Date.now(),kind:quick.kind,amount:a,date:quick.date,note:quick.note.trim()};
-  if(t.kind==="out"&&quick.env)t.env=quick.env;if(t.kind==="debt")t.debt=quick.debt;
-  if(t.kind==="save"&&stepNow()===2&&!quick.id)toast("💡 À l'étape 2, Ramsey conseille d'envoyer ce montant sur ta dette");
-  const i=S.tx.findIndex(x=>x.id===t.id);if(i>=0)S.tx[i]=t;else S.tx.push(t);
-  save();closeSheet();if(mOf(t.date)>=S.start)cur=mOf(t.date);render();if(!(t.kind==="save"&&stepNow()===2))toast("✓ Enregistré")}
-function delTx(){if(!confirm("Supprimer ce mouvement ?"))return;S.tx=S.tx.filter(x=>x.id!==quick.id);save();closeSheet();render();toast("🗑️ Supprimé")}
+function qSet(k,v){qKeep();quick[k]=v;if(k==="kind"&&v==="debt"&&!quick.debt)quick.debt=defaultDebt();drawQuick()}
+function saveQuick(){qKeep();const a=num(quick.amount);if(a<=0){toast("Indique un montant 🙂");return}if(quick.kind==="debt"&&!quick.debt){toast("Choisis une dette");return}
+  const t={id:quick.id||uid(),ts:quick.ts||Date.now(),kind:quick.kind,amount:a,date:quick.date,note:(quick.note||"").trim()};if(t.kind==="debt")t.debt=quick.debt;
+  const i=S.tx.findIndex(x=>x.id===t.id);if(i>=0)S.tx[i]=t;else S.tx.push(t);save();closeSheet();render();toast(t.kind==="withdraw"?"Noté. On repart de l'avant 💪":"✓ Bien joué !")}
+function delTx(){if(!confirm("Supprimer ce mouvement ?"))return;S.tx=S.tx.filter(x=>x.id!==quick.id);save();closeSheet();render()}
 
-/* --- postes fixes --- */
-function catOpts(sel){const c=[...new Set([...Object.keys(CAT_ICON),...S.posts.filter(p=>p.cat).map(p=>p.cat)])];return c.map(x=>`<option ${x===sel?"selected":""}>${esc(x)}</option>`).join("")}
-function openPost(id){const p=S.posts.find(x=>x.id===id),v=val(cur,p);
-  openSheet(`<h2>${esc(p.name)}</h2><div class="sub">${mName(cur)}</div>
-   <div class="amount"><input id="pa" inputmode="decimal" value="${v?String(v).replace(".",","):""}" placeholder="0" autofocus><em>€</em></div>
-   ${askSwitch(p)}<div class="switch" id="pfw" style="${p.ask?"display:none":""}"><div><b>Montant fixe</b><small>Se reporte tout seul les mois suivants</small></div><button class="tog ${p.fixed?"on":""}" id="pf" onclick="this.classList.toggle('on')"></button></div>
-   ${freqField(p)}
-   ${untilField(p)}
-   <label class="field"><span>Nom</span><input id="pn" value="${esc(p.name)}"></label>
-   ${p.type==="out"?`<label class="field"><span>Catégorie</span><select id="pc">${catOpts(p.cat)}</select></label>`:""}
-   <div class="btns"><button class="btn" onclick="savePost('${id}')">Enregistrer</button><button class="btn danger" onclick="delPost('${id}')">Supprimer à partir de ce mois</button></div>`)}
-function savePost(id){const p=S.posts.find(x=>x.id===id),raw=$("pa").value.trim();
-  if($("pn").value.trim())p.name=$("pn").value.trim();p.ask=tog("pk");p.fixed=p.ask?false:tog("pf");if($("pc"))p.cat=$("pc").value;readFreq(p);readUntil(p);
-  S.months[cur]=S.months[cur]||{};if(raw===""){if(p.fixed)S.months[cur][p.id]=0;else delete S.months[cur][p.id]}else S.months[cur][p.id]=num(raw);
-  save();closeSheet();render();toast("✓ Enregistré")}
-function delPost(id){const p=S.posts.find(x=>x.id===id);if(!confirm(`Supprimer « ${p.name} » à partir de ${mName(cur)} ? Les mois d'avant sont gardés.`))return;
-  if(!p.from||p.from>=cur)S.posts=S.posts.filter(x=>x.id!==id);else p.until=addM(cur,-1);save();closeSheet();render();toast("🗑️ Supprimé")}
-function openNewPost(type){openSheet(`<h2>${type==="in"?"Nouvelle rentrée":"Nouvelle charge"}</h2><div class="sub">À partir de ${mName(cur)}</div>
-   <label class="field"><span>Nom</span><input id="pn" placeholder="${type==="in"?"Ex. : La cuisine de Dani":"Ex. : Netflix"}" autofocus></label>
-   <label class="field"><span>Montant</span><input id="pa" inputmode="decimal" placeholder="0"></label>
-   ${type==="out"?`<label class="field"><span>Catégorie</span><select id="pc">${catOpts("Autres")}</select></label>`:""}
-   ${askSwitch({type})}<div class="switch" id="pfw"><div><b>Montant fixe</b><small>Revient chaque mois</small></div><button class="tog on" id="pf" onclick="this.classList.toggle('on')"></button></div>
-   ${freqField({})}
-   ${untilField({})}
-   <button class="btn" style="width:100%" onclick="createPost('${type}')">Ajouter</button>`)}
-function createPost(type){const n=$("pn").value.trim();if(!n){toast("Donne un nom 🙂");return}
-  const p={id:uid(),name:n,type,ask:tog("pk"),from:cur};p.fixed=p.ask?false:tog("pf");readFreq(p);readUntil(p);if(type==="out")p.cat=$("pc").value;S.posts.push(p);
-  if($("pa").value.trim()){S.months[cur]=S.months[cur]||{};S.months[cur][p.id]=num($("pa").value)}save();closeSheet();render();toast("✓ Ajouté")}
-
-/* --- enveloppes --- */
-function openEnv(id){const e=id?S.envelopes.find(x=>x.id===id):{name:"",icon:"✉️",budget:0,cumul:false};
-  openSheet(`<h2>${id?esc(e.name):"Nouvelle enveloppe"}</h2><div class="sub">Budget mensuel pour une dépense variable</div>
-   <div class="two" style="grid-template-columns:70px 1fr"><label class="field"><span>Icône</span><input id="ei" value="${esc(e.icon)}" style="text-align:center;font-size:20px"></label>
-   <label class="field"><span>Nom</span><input id="en" value="${esc(e.name)}" placeholder="Ex. : Courses" ${id?"":"autofocus"}></label></div>
-   <label class="field"><span>Budget par mois</span><input id="eb" inputmode="decimal" value="${e.budget?String(e.budget).replace(".",","):""}" placeholder="0" ${id?"autofocus":""}></label>
-   <div class="switch"><div><b>Cagnotte</b><small>Ce qui n'est pas dépensé s'accumule (ex. : régul énergie, cadeaux de Noël)</small></div><button class="tog ${e.cumul?"on":""}" id="ec" onclick="this.classList.toggle('on')"></button></div>
-   <div class="btns"><button class="btn" onclick="saveEnv('${id||""}')">Enregistrer</button>${id?`<button class="btn danger" onclick="delEnv('${id}')">Supprimer l'enveloppe</button>`:""}</div>`)}
-function saveEnv(id){const n=$("en").value.trim();if(!n){toast("Donne un nom 🙂");return}
-  let e=id?S.envelopes.find(x=>x.id===id):null;if(!e){e={id:uid(),from:ymNow()};S.envelopes.push(e)}
-  e.name=n;e.icon=$("ei").value.trim()||"✉️";e.budget=num($("eb").value);e.cumul=tog("ec");save();closeSheet();render();toast("✓ Enveloppe enregistrée")}
-function delEnv(id){if(!confirm("Supprimer cette enveloppe ? Les dépenses déjà encodées restent dans l'historique."))return;S.envelopes=S.envelopes.filter(x=>x.id!==id);S.tx.forEach(t=>{if(t.env===id)delete t.env});save();closeSheet();render()}
-
-/* --- dettes --- */
-function openDebt(id){const d=id?S.debts.find(x=>x.id===id):{name:"",min:0,mortgage:false};const b=id?curBal(d):"";
-  openSheet(`<h2>${id?esc(d.name):"Nouvelle dette"}</h2><div class="sub">${id?"Tu peux corriger le solde avec ton dernier extrait":"Ce qu'il reste à rembourser aujourd'hui"}</div>
-   <label class="field"><span>Nom</span><input id="dn" value="${esc(d.name)}" placeholder="Ex. : Prêt voiture"></label>
-   <div class="two"><label class="field"><span>Reste à rembourser</span><input id="db" inputmode="decimal" value="${b!==""?String(b).replace(".",","):""}"></label>
-   <label class="field"><span>Mensualité</span><input id="dm" inputmode="decimal" value="${d.min?String(d.min).replace(".",","):""}"></label></div>
-   <label class="field"><span>Taux d'intérêt annuel (%)</span><input id="dr" inputmode="decimal" value="${d.rate?String(d.rate).replace(".",","):""}" placeholder="Ex. : 8,5 (laisser vide si inconnu)"></label>
-   <div class="switch"><div><b>Remboursement prévu en une fois</b><small>Hors boule de neige (ex. : avec le remboursement d'impôts)</small></div><button class="tog ${d.lump?"on":""}" id="dl" onclick="this.classList.toggle('on')"></button></div>
-   <div class="switch"><div><b>Prêt de la maison</b><small>Exclu de la boule de neige (étape 6)</small></div><button class="tog ${d.mortgage?"on":""}" id="dh" onclick="this.classList.toggle('on')"></button></div>
-   <div class="btns"><button class="btn" onclick="saveDebt('${id||""}')">Enregistrer</button>${id?`<button class="btn danger" onclick="delDebt('${id}')">Supprimer la dette</button>`:""}</div>`)}
-function saveDebt(id){const n=$("dn").value.trim();if(!n){toast("Donne un nom 🙂");return}
-  let d=id?S.debts.find(x=>x.id===id):null;const nb=num($("db").value);
+/* dettes */
+function openDebt(id){const d=id?S.debts.find(x=>x.id===id):{name:"",min:0};const b=id?curBal(d):"";
+  openSheet(`<h2>${id?esc(d.name):"Nouvelle dette"}</h2><div class="sub">${id?"Corrige le solde avec ton dernier extrait si besoin.":"Ce qu'il reste à rembourser aujourd'hui."}</div>
+   <label class="field"><span>Nom</span><input id="dn" value="${esc(d.name)}"></label>
+   <div class="two"><label class="field"><span>Reste à rembourser</span><input id="db" inputmode="decimal" value="${b!==""?String(b).replace(".",","):""}"></label><label class="field"><span>Mensualité</span><input id="dm" inputmode="decimal" value="${d.min?String(d.min).replace(".",","):""}"></label></div>
+   <label class="field"><span>Taux d'intérêt annuel (%)</span><input id="dr" inputmode="decimal" value="${d.rate?String(d.rate).replace(".",","):""}" placeholder="0"></label>
+   <div class="switch"><div><b>Remboursée en une fois</b><small>Hors boule de neige (ex. : avec les impôts)</small></div><button class="tog ${d.lump?"on":""}" id="dl" onclick="this.classList.toggle('on')"></button></div>
+   <div class="switch"><div><b>Prêt de la maison</b><small>Étape 6</small></div><button class="tog ${d.mortgage?"on":""}" id="dh" onclick="this.classList.toggle('on')"></button></div>
+   <div class="btns"><button class="btn" onclick="saveDebt('${id||""}')">Enregistrer</button>${id?`<button class="btn ghost" onclick="closeSheet();openQuick('debt','${id}')">⚡ Encoder un remboursement en plus</button><button class="btn danger" onclick="delDebt('${id}')">Supprimer la dette</button>`:""}</div>`)}
+function saveDebt(id){const n=$("dn").value.trim();if(!n){toast("Donne un nom 🙂");return}let d=id?S.debts.find(x=>x.id===id):null;const nb=num($("db").value);
   if(!d){d={id:uid(),orig:nb};S.debts.push(d)}
-  if(!id||Math.abs(nb-curBal(d))>0.009){d.base=nb;d.baseMonth=ymNow();d.baseDate=today()+"T"+Date.now();if(!d.orig||nb>d.orig)d.orig=nb}
+  if(!id||Math.abs(nb-curBal(d))>0.009){d.base=nb;d.baseMonth=ymNow();d.baseDate=today()+"~";if(!d.orig||nb>d.orig)d.orig=nb}
   d.name=n;d.min=num($("dm").value);d.rate=num($("dr").value)||0;d.lump=tog("dl");d.mortgage=tog("dh");save();closeSheet();render();toast("✓ Dette enregistrée")}
 function delDebt(id){if(!confirm("Supprimer cette dette ?"))return;S.debts=S.debts.filter(x=>x.id!==id);save();closeSheet();render()}
 
-/* --- réglages --- */
-function openSettings(){openSheet(`<h2>Réglages</h2><div class="sub">Ta réserve et tes sauvegardes</div>
-   <div class="two"><label class="field"><span>Petite réserve (étape 1)</span><input id="ss" inputmode="decimal" value="${S.settings.starter}"></label>
-   <label class="field"><span>Réserve de départ</span><input id="sr" inputmode="decimal" value="${S.settings.reserveStart||""}" placeholder="0"></label></div>
-   <label class="field"><span>Mes revenus ponctuels (séparés par des virgules)</span><input id="sx" value="${esc((S.settings.sources||["Jims","Flexi Update-Pro","Vinted","La cuisine de Dani"]).join(", "))}"></label>
+/* réglages */
+function openSettings(){const s=S.settings;openSheet(`<h2>Réglages</h2><div class="sub">Ton plan et tes objectifs</div>
+   <div class="two"><label class="field"><span>Épargne / remboursement auto (€/mois)</span><input id="sb" inputmode="decimal" value="${s.planBase}"></label><label class="field"><span>En plus, si possible (€/mois)</span><input id="se" inputmode="decimal" value="${s.planExtra||""}" placeholder="0"></label></div>
+   <div class="two"><label class="field"><span>Petite réserve (étape 1)</span><input id="ss" inputmode="decimal" value="${s.starter}"></label><label class="field"><span>Réserve déjà là au départ</span><input id="sr" inputmode="decimal" value="${s.reserveStart||""}" placeholder="0"></label></div>
+   <div class="two"><label class="field"><span>Dépenses par mois (étape 3)</span><input id="sm" inputmode="decimal" value="${s.monthlyNeed}"></label><label class="field"><span>Mois de réserve (3 à 6)</span><input id="sx" inputmode="numeric" value="${s.reserveMonths}"></label></div>
+   <label class="field"><span>Pension et études (étapes 4-5), €/mois à partir de l'étape 6</span><input id="sp" inputmode="decimal" value="${s.step45||""}" placeholder="0"></label>
+   <div class="two"><label class="field"><span>Libre de toute dette à (âge)</span><input id="sg" inputmode="numeric" value="${s.goalAge}"></label><label class="field"><span>Mois de naissance</span><input id="sy" type="month" value="${s.birth}"></label></div>
    <div class="btns"><button class="btn" onclick="saveSettings()">Enregistrer</button>
-   <button class="btn ghost" onclick="exportData()">💾 Sauvegarder mes données (fichier)</button>
-   <button class="btn ghost" onclick="pickFile()">📂 Importer un fichier</button>
-   <button class="btn ghost" onclick="forceUpdate()">🔄 Forcer la mise à jour de l'app</button>
-   <button class="btn danger" onclick="resetAll()">Tout effacer</button></div>
-   <p class="note">Version ${APP_VERSION}</p>
-   <p class="note">Tes données sont gardées sur ce téléphone, dans ce navigateur. Fais une sauvegarde de temps en temps 😉</p>`)}
-function saveSettings(){if($("sx"))S.settings.sources=$("sx").value.split(",").map(x=>x.trim()).filter(Boolean);S.settings.starter=num($("ss").value)||1000;S.settings.reserveStart=num($("sr").value);save();closeSheet();render();toast("✓ Enregistré")}
-function exportData(){const b=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="mon-budget-"+today()+".json";a.click();toast("💾 Sauvegarde téléchargée")}
+   <button class="btn ghost" onclick="exportData()">💾 Sauvegarder mes données</button><button class="btn ghost" onclick="pickFile()">📂 Importer un fichier</button>
+   <button class="btn ghost" onclick="forceUpdate()">🔄 Forcer la mise à jour</button><button class="btn danger" onclick="resetAll()">Tout effacer</button></div>
+   <p class="note">Données gardées sur cet appareil. Version ${APP_VERSION}</p>`)}
+function saveSettings(){const s=S.settings;s.planBase=num($("sb").value);s.planExtra=num($("se").value);s.starter=num($("ss").value)||1000;s.reserveStart=num($("sr").value);
+  s.monthlyNeed=num($("sm").value);s.reserveMonths=Math.min(12,Math.max(1,Math.round(num($("sx").value)||3)));s.step45=num($("sp").value);s.goalAge=Math.round(num($("sg").value))||46;if($("sy").value)s.birth=$("sy").value;save();closeSheet();render();toast("✓ Enregistré")}
+function exportData(){const b=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="mes-baby-steps-"+today()+".json";a.click();toast("💾 Sauvegarde téléchargée")}
+async function forceUpdate(){toast("🔄 Mise à jour…");try{if("serviceWorker" in navigator){const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()))}if(window.caches){const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}}catch(e){}location.replace(location.pathname+"?u="+Date.now())}
 function resetAll(){if(confirm("Tout effacer ? Cette action est définitive.")){localStorage.removeItem(KEY);S=null;closeSheet();render()}}
 let tt;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2200)}
 
-/* --- victoires --- */
-function checkWins(){if(!S)return;S.done=S.done||[];const wins=[];
-  if(reserveAt(ymNow())>=(+S.settings.starter||1000))wins.push(["starter","🛟","Étape 1 réussie !",`Tu as ${eur(S.settings.starter)} de côté pour les imprévus. On passe à la boule de neige : ton plan va maintenant sur ta plus petite dette.`]);
-  S.debts.filter(d=>!d.mortgage&&d.base>0&&curBal(d)===0).forEach(d=>wins.push(["debt:"+d.id,"🎉",d.name+" soldée !",`Une dette de moins ! Sa mensualité de ${eur(d.min)} rejoint ta boule de neige.`]));
-  if(S.debts.some(d=>!d.mortgage)&&!allOpen().length)wins.push(["free","🗽","Libéré de tes crédits !","Plus aucune dette à part la maison. Étape 3 : la réserve complète."]);
-  const nw=wins.filter(w=>!S.done.includes(w[0]));if(!nw.length)return;nw.forEach(w=>S.done.push(w[0]));save();const w=nw[nw.length-1];
-  $("celebox").innerHTML=`<div class="em">${w[1]}</div><h2>${esc(w[2])}</h2><p>${esc(w[3])}</p><button class="btn" style="width:100%" onclick="$('cele').classList.remove('on')">Continuer 💪</button>`;
-  setTimeout(()=>{$("cele").classList.add("on");confetti()},250)}
+/* victoires */
+function checkWins(){if(!S)return;const w=[],r=reserve();
+  if(r>=S.settings.starter)w.push(["starter","🛟","Étape 1 réussie !",`${eur(S.settings.starter)} de côté. Ton plan part maintenant sur ta plus petite dette : la boule de neige commence.`]);
+  consumer().filter(d=>d.base>0&&curBal(d)===0).forEach(d=>w.push(["debt:"+d.id,"🎉",d.name+" soldée !",`Une dette de moins ! ${d.min?"Sa mensualité de "+eur(d.min)+" rejoint ta boule de neige.":""}`]));
+  if(consumer().length&&!openConsumer().length)w.push(["free","🗽","Plus aucun crédit !","Plus de dettes à part la maison. Étape 3 : la réserve complète."]);
+  if(reserveTarget()&&!openConsumer().length&&r>=reserveTarget())w.push(["reserve","🛡️","Réserve complète !","Tu peux tenir plusieurs mois sans revenus. Place à la pension, aux enfants et à la maison."]);
+  if(houses().some(d=>d.base>0)&&houses().every(d=>!d.base||curBal(d)===0))w.push(["house","🔑","Maison payée !","Tu ne dois plus rien à personne. Incroyable."]);
+  const nw=w.filter(x=>!S.done.includes(x[0]));if(!nw.length)return;nw.forEach(x=>S.done.push(x[0]));save();const x=nw[nw.length-1];
+  $("celebox").innerHTML=`<div class="em">${x[1]}</div><h2>${esc(x[2])}</h2><p>${esc(x[3])}</p><button class="btn" style="width:100%" onclick="$('cele').classList.remove('on')">Continuer 💪</button>`;setTimeout(()=>{$("cele").classList.add("on");confetti()},250)}
 function confetti(){const c=$("confetti"),x=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;const cols=["#f2a60c","#1f9d61","#2f6fdb","#e2574c","#ffcf4d"];
   const P=Array.from({length:140},()=>({x:innerWidth/2,y:innerHeight/2.4,vx:(Math.random()-.5)*14,vy:Math.random()*-14-4,s:Math.random()*8+4,c:cols[Math.random()*5|0],r:Math.random()*6}));let f=0;
-  (function tick(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.vy+=.35;p.x+=p.vx;p.y+=p.vy;p.vx*=.99;p.r+=.1;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()});
-   if(++f<160)requestAnimationFrame(tick);else x.clearRect(0,0,c.width,c.height)})()}
+  (function tick(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.vy+=.35;p.x+=p.vx;p.y+=p.vy;p.vx*=.99;p.r+=.1;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()});if(++f<160)requestAnimationFrame(tick);else x.clearRect(0,0,c.width,c.height)})()}
 
-let sx=null,sy=0;document.addEventListener("touchstart",e=>{if(sheet.classList.contains("on")||page==="plan")return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
-document.addEventListener("touchend",e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>90&&Math.abs(dy)<60)go(dx<0?1:-1)},{passive:true});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 render();
 </script>
+
 </body>
 </html>
