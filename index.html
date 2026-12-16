@@ -163,7 +163,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <script>
 /* ================= DONNÉES ================= */
 const KEY="mon-budget-ramsey-v2";
-const APP_VERSION="21 · Baby Steps · 16/12/2026";
+const APP_VERSION="22 · Baby Steps · 16/12/2026";
 const STEPS=[
  {n:1,i:"🛟",t:"Petite réserve d'urgence",d:"1 000 € de côté pour les imprévus, pour ne plus devoir emprunter au premier pépin."},
  {n:2,i:"⚡",t:"Boule de neige des dettes",d:"Rembourser toutes les dettes sauf la maison, de la plus petite à la plus grosse."},
@@ -290,7 +290,7 @@ function goalCard(sim){const g=goalMonth(),f=sim.free;if(!f)return"";const diff=
    <b style="color:${diff>=0?"var(--in)":"var(--out)"}">${diff===0?"Pile à l'heure":diff>0?plural(diff,"mois")+" d'avance":plural(-diff,"mois")+" de retard"}</b></div></div>
    <div class="pl" style="margin-top:10px"><span>Plus de crédits (hors maison)</span><b>${mName(sim.consumer)}</b></div></div>`}
 function monthCard(){const m=ymNow(),done=monthDone(m),goal=plan(),s=stepNow();if(!goal)return"";
-  if(S.settings.planStart&&m<S.settings.planStart&&!done)return`<div class="card"><h3>Mon plan</h3><p style="margin:0;font-size:15px">🚀 Ton plan démarre en <b>${mName(S.settings.planStart)}</b> : ${eur(goal)} par mois. Rien à mettre de côté ce mois-ci.</p></div>`;
+  if(S.settings.planStart&&m<S.settings.planStart)return`<div class="card"><h3>Mon plan</h3><p style="margin:0;font-size:15px">🚀 Ton plan démarre en <b>${mName(S.settings.planStart)}</b> : ${eur(goal)} par mois. Rien à mettre de côté ce mois-ci.</p></div>`;
   const where=s===1||s===3?"dans ta réserve":s===2?"sur ta dette cible":"sur la maison";
   return`<div class="card"><h3>Mon plan de ${mName(m).split(" ")[0]} <span>${eur(done)} / ${eur(goal)}</span></h3>${bar(done/goal*100,"green")}
    <p class="muted" style="margin:6px 0 0;font-size:14px">${done>=goal?"✅ Plan du mois tenu, bravo !":"Encore <b>"+eur(goal-done)+"</b> à mettre "+where+" ce mois-ci."}</p></div>`}
