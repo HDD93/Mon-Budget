@@ -163,7 +163,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <script>
 /* ================= DONNÉES ================= */
 const KEY="mon-budget-ramsey-v2";
-const APP_VERSION="20 · Baby Steps · 16/12/2026";
+const APP_VERSION="21 · Baby Steps · 16/12/2026";
 const STEPS=[
  {n:1,i:"🛟",t:"Petite réserve d'urgence",d:"1 000 € de côté pour les imprévus, pour ne plus devoir emprunter au premier pépin."},
  {n:2,i:"⚡",t:"Boule de neige des dettes",d:"Rembourser toutes les dettes sauf la maison, de la plus petite à la plus grosse."},
@@ -179,7 +179,7 @@ const TIPS={
  4:["Les étapes 4, 5 et 6 avancent en même temps.","Pense à l'épargne-pension (avantage fiscal) et à la pension complémentaire de ton employeur."],
  6:["Mets les remboursements en plus d'abord sur la partie de la maison qui a des intérêts.","Avant chaque remboursement anticipé, préviens la SWCS et demande que la mensualité reste la même."]};
 const KIND={save:{t:"Épargne",i:"🐷",c:"c-sav",s:"+"},debt:{t:"Remboursement en plus",i:"⚡",c:"c-in",s:"−"},withdraw:{t:"Retrait de la réserve",i:"↩️",c:"c-out",s:"−"}};
-const DEF_SET={starter:1000,reserveStart:0,planBase:200,planExtra:0,reserveMonths:3,monthlyNeed:2870,step45:0,birth:"1993-11",goalAge:46,order:"snowball"};
+const DEF_SET={planStart:"2027-01",starter:1000,reserveStart:0,planBase:200,planExtra:0,reserveMonths:3,monthlyNeed:2870,step45:0,birth:"1993-11",goalAge:46,order:"snowball"};
 
 let S=migrate(load()),page="home",histM=ymNow(),quick={};
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.debts)return s}catch(e){}return null}
@@ -241,7 +241,7 @@ function simulate(o){o=o||{};const bonus=o.bonus||0,minsOnly=o.minsOnly;
   const ev={debts:{}};if(r>=st)ev.starter=m;if(!cs.some(c=>c.b>0))ev.consumer=m;
   const A=minsOnly?0:plan()+bonus;
   for(let i=0;i<600;i++){if(cs.every(c=>c.b<=0)&&hs.every(h=>h.b<=0))break;
-    m=addM(m,1);let pool=A;
+    m=addM(m,1);let pool=m>=(S.settings.planStart||"0000-00")?A:0;
     [...cs,...hs].forEach(d=>{if(d.b<=0){if(!minsOnly)pool+=d.min;return}const it=d.b*d.r;interest+=it;d.b+=it;const p=Math.min(d.b,d.min);d.b-=p;if(!minsOnly)pool+=d.min-p});
     if(!minsOnly){
       if(r<st){const t=Math.min(st-r,pool);r+=t;pool-=t;if(r>=st&&!ev.starter)ev.starter=m}
@@ -290,6 +290,7 @@ function goalCard(sim){const g=goalMonth(),f=sim.free;if(!f)return"";const diff=
    <b style="color:${diff>=0?"var(--in)":"var(--out)"}">${diff===0?"Pile à l'heure":diff>0?plural(diff,"mois")+" d'avance":plural(-diff,"mois")+" de retard"}</b></div></div>
    <div class="pl" style="margin-top:10px"><span>Plus de crédits (hors maison)</span><b>${mName(sim.consumer)}</b></div></div>`}
 function monthCard(){const m=ymNow(),done=monthDone(m),goal=plan(),s=stepNow();if(!goal)return"";
+  if(S.settings.planStart&&m<S.settings.planStart&&!done)return`<div class="card"><h3>Mon plan</h3><p style="margin:0;font-size:15px">🚀 Ton plan démarre en <b>${mName(S.settings.planStart)}</b> : ${eur(goal)} par mois. Rien à mettre de côté ce mois-ci.</p></div>`;
   const where=s===1||s===3?"dans ta réserve":s===2?"sur ta dette cible":"sur la maison";
   return`<div class="card"><h3>Mon plan de ${mName(m).split(" ")[0]} <span>${eur(done)} / ${eur(goal)}</span></h3>${bar(done/goal*100,"green")}
    <p class="muted" style="margin:6px 0 0;font-size:14px">${done>=goal?"✅ Plan du mois tenu, bravo !":"Encore <b>"+eur(goal-done)+"</b> à mettre "+where+" ce mois-ci."}</p></div>`}
@@ -390,6 +391,7 @@ function delDebt(id){if(!confirm("Supprimer cette dette ?"))return;S.debts=S.deb
 /* réglages */
 function openSettings(){const s=S.settings;openSheet(`<h2>Réglages</h2><div class="sub">Ton plan et tes objectifs</div>
    <div class="two"><label class="field"><span>Épargne / remboursement auto (€/mois)</span><input id="sb" inputmode="decimal" value="${s.planBase}"></label><label class="field"><span>En plus, si possible (€/mois)</span><input id="se" inputmode="decimal" value="${s.planExtra||""}" placeholder="0"></label></div>
+   <label class="field"><span>Début du plan</span><input id="sd" type="month" value="${s.planStart||""}"></label>
    <div class="two"><label class="field"><span>Petite réserve (étape 1)</span><input id="ss" inputmode="decimal" value="${s.starter}"></label><label class="field"><span>Réserve déjà là au départ</span><input id="sr" inputmode="decimal" value="${s.reserveStart||""}" placeholder="0"></label></div>
    <div class="two"><label class="field"><span>Dépenses par mois (étape 3)</span><input id="sm" inputmode="decimal" value="${s.monthlyNeed}"></label><label class="field"><span>Mois de réserve (3 à 6)</span><input id="sx" inputmode="numeric" value="${s.reserveMonths}"></label></div>
    <label class="field"><span>Pension et études (étapes 4-5), €/mois à partir de l'étape 6</span><input id="sp" inputmode="decimal" value="${s.step45||""}" placeholder="0"></label>
@@ -398,7 +400,7 @@ function openSettings(){const s=S.settings;openSheet(`<h2>Réglages</h2><div cla
    <button class="btn ghost" onclick="exportData()">💾 Sauvegarder mes données</button><button class="btn ghost" onclick="pickFile()">📂 Importer un fichier</button>
    <button class="btn ghost" onclick="forceUpdate()">🔄 Forcer la mise à jour</button><button class="btn danger" onclick="resetAll()">Tout effacer</button></div>
    <p class="note">Données gardées sur cet appareil. Version ${APP_VERSION}</p>`)}
-function saveSettings(){const s=S.settings;s.planBase=num($("sb").value);s.planExtra=num($("se").value);s.starter=num($("ss").value)||1000;s.reserveStart=num($("sr").value);
+function saveSettings(){const s=S.settings;if($("sd"))s.planStart=$("sd").value||"";s.planBase=num($("sb").value);s.planExtra=num($("se").value);s.starter=num($("ss").value)||1000;s.reserveStart=num($("sr").value);
   s.monthlyNeed=num($("sm").value);s.reserveMonths=Math.min(12,Math.max(1,Math.round(num($("sx").value)||3)));s.step45=num($("sp").value);s.goalAge=Math.round(num($("sg").value))||46;if($("sy").value)s.birth=$("sy").value;save();closeSheet();render();toast("✓ Enregistré")}
 function exportData(){const b=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="mes-baby-steps-"+today()+".json";a.click();toast("💾 Sauvegarde téléchargée")}
 async function forceUpdate(){toast("🔄 Mise à jour…");try{if("serviceWorker" in navigator){const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()))}if(window.caches){const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}}catch(e){}location.replace(location.pathname+"?u="+Date.now())}
