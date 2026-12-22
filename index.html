@@ -163,7 +163,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <script>
 /* ================= DONNÉES ================= */
 const KEY="mon-budget-ramsey-v2";
-const APP_VERSION="24 · Baby Steps · 22/12/2026";
+const APP_VERSION="25 · Baby Steps · 22/12/2026";
 const STEPS=[
  {n:1,i:"🛟",t:"Petite réserve d'urgence",d:"1 000 € de côté pour les imprévus, pour ne plus devoir emprunter au premier pépin."},
  {n:2,i:"⚡",t:"Boule de neige des dettes",d:"Rembourser toutes les dettes sauf la maison, de la plus petite à la plus grosse."},
@@ -199,6 +199,7 @@ function migrate(s){if(!s)return s;s.settings=Object.assign({},DEF_SET,s.setting
     if(!s.debts.some(d=>d.id==="xm437"))s.debts.push({id:"xm437",name:"Maison SWCS n° …3437 (0 %)",base:13017.74,orig:15779.03,min:43.83,rate:0,baseMonth:"2026-12",baseDate:"2026-12-11",mortgage:true});
     if(!s.debts.some(d=>d.id==="xm331"))s.debts.push({id:"xm331",name:"Prêt Région wallonne n° …8331 (0 %)",base:41028.82,orig:42739.02,min:151.02,rate:0,baseMonth:"2026-12",baseDate:"2026-12-11",mortgage:true})});
   add("rw-41028",()=>s.debts.forEach(d=>{if(d.id==="xm331"&&Math.abs(d.base-35374.42)<0.01){d.base=41028.82;d.baseMonth="2026-12";d.baseDate="2026-12-22"}}));
+  add("evollis-location",()=>s.debts.forEach(d=>{if(/evollis/i.test(d.name)){d.name="EVOLLIS · location Galaxy Z Flip";d.base=819.80;d.orig=984.76;d.min=40.99;d.rate=0;d.baseMonth="2026-12";d.baseDate="2026-12-22";d.lump=true;d.lumpNote="Location : dernière mensualité le 5 août 2028"}}));
   add("babysteps-v20",()=>{s.tx=s.tx.filter(t=>["save","withdraw","debt"].includes(t.kind))});
   try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}return s}
 
