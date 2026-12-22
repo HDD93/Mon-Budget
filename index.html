@@ -243,10 +243,12 @@ function simulate(o){o=o||{};const bonus=o.bonus||0,minsOnly=o.minsOnly;
   let r=reserve(),m=ymNow(),interest=0;const st=+S.settings.starter||1000,rt=reserveTarget(),s45=+S.settings.step45||0;
   const cs=consumer().filter(d=>!d.lump).map(d=>({id:d.id,b:curBal(d),min:d.min,r:(+d.rate||0)/1200}));
   const hs=houses().filter(d=>d.base>0).map(d=>({id:d.id,b:curBal(d),min:d.min,r:(+d.rate||0)/1200}));
+  const ls=consumer().filter(d=>d.lump&&d.min>0).map(d=>({b:curBal(d),min:d.min,r:(+d.rate||0)/1200}));
   const ev={debts:{}};if(r>=st)ev.starter=m;if(!cs.some(c=>c.b>0))ev.consumer=m;
   const A=minsOnly?0:plan()+bonus;
   for(let i=0;i<600;i++){if(cs.every(c=>c.b<=0)&&hs.every(h=>h.b<=0))break;
     m=addM(m,1);let pool=m>=(S.settings.planStart||"0000-00")?A:0;
+    ls.forEach(d=>{if(d.b<=0){if(!minsOnly)pool+=d.min;return}d.b+=d.b*d.r;const p=Math.min(d.b,d.min);d.b-=p;if(!minsOnly)pool+=d.min-p});
     [...cs,...hs].forEach(d=>{if(d.b<=0){if(!minsOnly)pool+=d.min;return}const it=d.b*d.r;interest+=it;d.b+=it;const p=Math.min(d.b,d.min);d.b-=p;if(!minsOnly)pool+=d.min-p});
     if(!minsOnly){
       if(r<st){const t=Math.min(st-r,pool);r+=t;pool-=t;if(r>=st&&!ev.starter)ev.starter=m}
