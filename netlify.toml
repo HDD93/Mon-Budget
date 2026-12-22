@@ -1,5 +1,7 @@
 [build]
   publish = "."
+  # L'app est maintenant sur GitHub Pages : Netlify ne construit plus rien
+  ignore = "exit 0"
 
 [[headers]]
   for = "/sw.js"
